@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace XiaoheiDesktop {
 public sealed partial class PetWindow {
     public void ResetFormAfterSkinSelection() {
-        StopGuestPlay(); art.CancelTail();
+        ClearActionSound(); StopGuestPlay(); art.CancelActing(); art.CancelTail(); art.ClearSnack();
         Pref.HumanForm=false; art.SetHumanForm(false,false);
         UpdateFormLayout(false);
         art.InvalidateVisual(); Save(); RefreshPocket();

@@ -15,6 +15,7 @@ Thumbs.db
 !profiles/default.json
 media/*
 !media/demo.gif
+!media/play-demo.gif
 !media/demo.mp4
 !media/01-封面.png
 !media/变身前后.png

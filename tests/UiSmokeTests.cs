@@ -66,6 +66,28 @@ public static class UiSmokeTests {
   }
  }
  static void Gesture(PetWindow pet,PetGestureKind kind){typeof(PetWindow).GetMethod("HandleGesture",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,new object[]{new PetGesture(kind,false)});}
+ static void CheckDesktopGames(PetWindow pet,ContextMenu menu){
+  var update=typeof(PetWindow).GetMethod("UpdateDesktopPlay",BindingFlags.Instance|BindingFlags.NonPublic);
+  var wheelEvent=new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,120){RoutedEvent=UIElement.MouseWheelEvent};
+  pet.Art.RaiseEvent(wheelEvent);
+  Check(wheelEvent.Handled&&pet.OwnedWindows.Cast<Window>().Count(w=>w.Title=="桌宠的小球"&&w.IsVisible)==1,"Wheel up launches one visible toy ball");
+  double start=(double)Get(pet,"gameStarted"),outbound=(double)Get(pet,"outboundDuration"),origin=pet.Left;
+  string chase=(string)update.Invoke(pet,new object[]{start+.30+outbound*.80,.04});
+  double atCatch=pet.Left;
+  string back=(string)update.Invoke(pet,new object[]{start+.70+outbound*1.6,.04});
+  Check(Math.Abs(atCatch-origin)>Math.Abs(pet.Left-origin)&&chase!=back&&chase.StartsWith("running-")&&back.StartsWith("running-"),"Pet runs toward the ball and reverses to carry it home");
+  update.Invoke(pet,new object[]{start+12,.04});
+  Check(Math.Abs(pet.Left-origin)<1&&!pet.OwnedWindows.Cast<Window>().Any(w=>w.Title=="桌宠的小球"),"Completed fetch returns to the original spot and removes the toy");
+  menu.Items.OfType<MenuItem>().First(i=>Equals(i.Header,"跟着鼠标走")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+  start=(double)Get(pet,"gameStarted");
+  double top=pet.Top;
+  Check(update.Invoke(pet,new object[]{start+4,.04})!=null&&Math.Abs(pet.Top-top)<.1&&update.Invoke(pet,new object[]{start+8.1,.04})==null,"Follow moves on a horizontal line and stops automatically after eight seconds");
+  pet.TossBall();pet.StartFocus(5);
+  Check(!pet.OwnedWindows.Cast<Window>().Any(w=>w.Title=="桌宠的小球"),"Starting focus dismisses the ball immediately");
+  pet.TossBall();
+  Check(!pet.OwnedWindows.Cast<Window>().Any(w=>w.Title=="桌宠的小球"),"A focus timer blocks a new game");
+  pet.EndFocus();
+ }
  static void Click(PocketWindow p,string name){var b=Find<Button>(p).First(x=>x.Content is string&&(string)x.Content==name);b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));p.UpdateLayout();Pump();}
  static System.Collections.Generic.IEnumerable<T> Find<T>(DependencyObject p) where T:DependencyObject {for(int i=0;i<VisualTreeHelper.GetChildrenCount(p);i++){var c=VisualTreeHelper.GetChild(p,i);if(c is T)yield return (T)c;foreach(var item in Find<T>(c))yield return item;}}
  [STAThread] public static void Main(string[] a){try{Run(a);}catch(Exception error){Console.Error.WriteLine("FAIL: "+error.Message);Console.Error.WriteLine(error.StackTrace);Environment.Exit(1);}}
@@ -88,6 +110,7 @@ public static class UiSmokeTests {
   pet.Top-=65;pet.FinishPetDrag();Check(!pet.Pref.DockToTaskbar,"Dragging away releases the pet");
   pet.Top=area.Bottom-pet.Height-8;pet.FinishPetDrag();Check(pet.Pref.DockToTaskbar,"Dragging near the edge snaps the pet back");
   var ctx=(ContextMenu)typeof(PetWindow).GetMethod("BuildContext",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,null);
+  CheckDesktopGames(pet,ctx);
   var sizeItem=ctx.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"桌宠大小"));var box=(StackPanel)((MenuItem)sizeItem.Items[0]).Header;
   var scaleSlider=box.Children.OfType<Slider>().Single();scaleSlider.Value=.4;Check(Math.Abs(pet.Pref.Scale-.4)<.001,"Context slider resizes the actual pet");
   CheckFormScale(pet);

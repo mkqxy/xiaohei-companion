@@ -18,6 +18,7 @@ if (!(Test-Path -LiteralPath $atlas)) { throw 'Missing assets/xiaohei/spriteshee
 $wpf = Join-Path $framework 'WPF'
 $references = @('System.dll','System.Core.dll','System.Device.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll','System.Web.Extensions.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $references += @('WindowsBase.dll','PresentationCore.dll','PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $wpf $_) }
+$references += '/reference:' + (Join-Path $framework 'System.IO.Compression.dll')
 $executable = Join-Path $outputRoot 'XiaoheiCompanion.exe'
 $arguments = @('/nologo','/target:winexe','/platform:anycpu','/optimize+','/utf8output','/codepage:65001','/langversion:5',('/out:' + $executable),('/win32manifest:' + (Join-Path $sourceRoot 'app.manifest')),('/resource:' + $atlas + ',Xiaohei.DefaultAtlas.png')) + $references
 if (Test-Path -LiteralPath (Join-Path $sourceRoot 'pet.ico')) { $arguments += '/win32icon:' + (Join-Path $sourceRoot 'pet.ico') }

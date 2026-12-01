@@ -16,6 +16,7 @@ public sealed partial class PetWindow {
     public void VisitBidiu() { BeginVisit(GuestKind.Bidiu); }
     public void FindHeyxiu() { BeginVisit(GuestKind.Heyxiu); }
     public void StopGuestPlay() {
+        CancelDesktopPlay();
         if (visitor != null) visitor.Close();
     }
 

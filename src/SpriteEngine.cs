@@ -34,6 +34,7 @@ public static class SpriteTimeline {
 public sealed class SpriteAtlas {
     public const int Width=1536,Height=2288,CellWidth=192,CellHeight=208;
     readonly BitmapSource[] cells=new BitmapSource[88];
+    BitmapSource sheet;
     static SpriteAtlas current,builtIn;static bool attempted;
     public bool IsCustomSkin {get;private set;}
     public static SpriteAtlas BuiltIn {get {
@@ -58,8 +59,8 @@ public sealed class SpriteAtlas {
     }}
     public static SpriteAtlas LoadFile(string file){using(var stream=File.OpenRead(file)){return Load(stream);}}
     public static SpriteAtlas Load(Stream stream){
-        if(stream.Length>20*1024*1024)throw new ArgumentException("PNG 图集不能超过 20 MiB。");
-        byte[] signature=new byte[8];if(stream.Read(signature,0,8)!=8||signature[0]!=137||signature[1]!=80||signature[2]!=78||signature[3]!=71)throw new ArgumentException("请选择 PNG 图集。");stream.Position=0;
+        var size=PictureSkin.PngSize(stream);
+        if(size.Width!=Width||size.Height!=Height)throw new ArgumentException("图集必须是 1536 × 2288 像素，8 列、11 行。");
         var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=stream;image.EndInit();image.Freeze();
         if(image.PixelWidth!=Width||image.PixelHeight!=Height)throw new ArgumentException("图集必须是 1536 × 2288 像素，8 列、11 行。");
         var rgba=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);rgba.Freeze();byte[] data=new byte[Width*Height*4];rgba.CopyPixels(data,Width*4,0);
@@ -71,12 +72,32 @@ public sealed class SpriteAtlas {
             if(used&&!occupied)throw new ArgumentException("图集中有空白动作单元，请补齐九类动画和十六个视线方向。");
             if(!used&&!(row==0&&col==6)&&occupied)throw new ArgumentException("未使用的图格必须透明，请使用原生 v2 布局。");
         }
-        var atlas=new SpriteAtlas();for(int row=0;row<11;row++)for(int col=0;col<8;col++){var cell=new CroppedBitmap(rgba,new Int32Rect(col*CellWidth,row*CellHeight,CellWidth,CellHeight));cell.Freeze();atlas.cells[row*8+col]=cell;}return atlas;
+        var atlas=new SpriteAtlas{sheet=rgba};for(int row=0;row<11;row++)for(int col=0;col<8;col++){var cell=new CroppedBitmap(rgba,new Int32Rect(col*CellWidth,row*CellHeight,CellWidth,CellHeight));cell.Freeze();atlas.cells[row*8+col]=cell;}return atlas;
+    }
+    internal byte[] ShareablePng(){
+        // Export only the loaded pixels, including all authored animation and gaze cells.
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(sheet,null,null,null));
+        using(var output=new MemoryStream()){encoder.Save(output);return output.ToArray();}
     }
     public BitmapSource Frame(int row,int column){if(row<0||row>10||column<0||column>7)throw new ArgumentOutOfRangeException();return cells[row*8+column];}
+    internal static string InstalledPath {get{return Path.Combine(Store.Dir,"custom-spritesheet.png");}}
+    internal static void Install(byte[] bytes,SpriteAtlas validated) {
+        if(bytes==null){Reset();return;}
+        Directory.CreateDirectory(Store.Dir);
+        PetPack.WriteFile(InstalledPath,delegate(Stream output){output.Write(bytes,0,bytes.Length);});
+        validated.IsCustomSkin=true;current=validated;attempted=true;LoadWarning="";
+    }
     public static void Import(string file){
-        SpriteAtlas validated=LoadFile(file);Directory.CreateDirectory(Store.Dir);string target=Path.Combine(Store.Dir,"custom-spritesheet.png"),temp=target+".tmp";
-        File.Copy(file,temp,true);if(File.Exists(target))File.Replace(temp,target,null);else File.Move(temp,target);validated.IsCustomSkin=true;current=validated;attempted=true;LoadWarning="";
+        Import(file,false);
+    }
+    public static void Import(string file,bool singlePicture){
+        byte[] bytes=PetPack.ReadFile(file,PictureSkin.MaximumBytes);
+        using(var input=new MemoryStream(bytes)) {
+            var size=PictureSkin.PngSize(input);
+            if(singlePicture||size.Width!=Width||size.Height!=Height) bytes=PictureSkin.Build(input);
+        }
+        using(var input=new MemoryStream(bytes)) Install(bytes,Load(input));
     }
     public static void Reset(){string path=Path.Combine(Store.Dir,"custom-spritesheet.png");if(File.Exists(path))File.Delete(path);current=null;attempted=false;LoadWarning="";}
 }

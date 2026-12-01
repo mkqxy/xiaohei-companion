@@ -51,6 +51,12 @@ try {
     if ($null -eq $entry) { throw 'The Windows ZIP does not contain the expected executable.' }
     $checkExe = Join-Path $stageRoot 'check.exe'
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $checkExe)
+    $shareFiles = [ordered]@{'玩法与分享.pdf' = 'Xiaohei-Guide.pdf'; '柚子兔.petpack' = 'Yuzu.petpack'}
+    foreach ($name in $shareFiles.Keys) {
+        $shareEntry = $archive.GetEntry($groupName + '/' + $name)
+        if ($null -eq $shareEntry) { throw ('Windows ZIP is missing ' + $name) }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($shareEntry, (Join-Path $stageRoot $shareFiles[$name]))
+    }
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($checkExe)
     if ($info.FileVersion -ne $fileVersion -or $info.ProductVersion -ne $version) {
         throw ('Package version differs from VERSION. Rebuild and package ' + $version + ' before continuing.')
@@ -69,7 +75,7 @@ if ($IncludeSource) {
 }
 
 Copy-Item -LiteralPath $windowsZip -Destination (Join-Path $stageRoot 'Xiaohei-Windows.zip')
-$assetNames = @('Xiaohei-Windows.zip')
+$assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack')
 if ($IncludeSource) {
     Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $stageRoot 'Xiaohei-Source.zip')
     $assetNames += 'Xiaohei-Source.zip'

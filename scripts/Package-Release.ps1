@@ -63,7 +63,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'scripts\Install-Native.ps1') -De
 foreach ($name in @('Install-Native.cmd','README.md','LICENSE','ASSET_NOTICE.md','VERSION')) { Copy-RootFile $name $nativeStage }
 [IO.File]::WriteAllLines((Join-Path $nativeStage 'QUICKSTART.txt'),@('1. Extract this whole folder.','2. Double-click Install-Native.cmd. No administrator access is needed.','3. Settings > Pets > Refresh > select Xiaohei and HeiXiu. Enter /pet to show it.','Hold and drag left/right to trigger directional running.','If the preview is correct but the desktop pet is still blue, fully Quit and reopen the app.','See docs/install.md and ASSET_NOTICE.md.'),(New-Object Text.UTF8Encoding($false)))
 Copy-AllowedFiles (Join-Path $projectRoot 'docs') (Join-Path $nativeStage 'docs') @('.md')
-$readmePreviews = @('demo.gif','01-封面.png','变身前后.png','来客动作.png')
+$readmePreviews = @('play-demo.gif','demo.gif','01-封面.png','变身前后.png','来客动作.png')
 $releasePreviews = $readmePreviews + @('demo.mp4','小红书文案.txt','editor-desktop.png','editor-export-preview.png')
 Copy-Previews $nativeStage $readmePreviews
 
@@ -89,6 +89,13 @@ foreach ($folder in @('src','tests','scripts','docs','assets','native','profiles
     Copy-AllowedFiles (Join-Path $projectRoot $folder) (Join-Path $sourceStage $folder) @('.wav','.cs','.ps1','.py','.md','.json','.png','.webp','.gif','.mp4','.jpg','.jpeg','.html','.js','.css','.ico','.manifest','.yml','.yaml','.txt')
 }
 Copy-Previews $sourceStage $releasePreviews
+Copy-AllowedFiles (Join-Path $projectRoot 'examples') (Join-Path $sourceStage 'examples') @('.png','.petpack')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/download-guide.pdf') -Destination (Join-Path $sourceStage 'docs/download-guide.pdf')
+function Copy-SharingFiles([string]$Stage) {
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'examples/yuzu.petpack') -Destination (Join-Path $Stage '柚子兔.petpack')
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/download-guide.pdf') -Destination (Join-Path $Stage '玩法与分享.pdf')
+}
+Copy-SharingFiles $portableStage
 
 if ($GroupShare) {
     $shortVersion = ($version -split '\.')[0..1] -join '.'
@@ -99,6 +106,7 @@ if ($GroupShare) {
     Copy-Item -LiteralPath (Join-Path $projectRoot 'Start-Companion.cmd') -Destination (Join-Path $groupStage '启动小黑.cmd')
     Copy-Item -LiteralPath (Join-Path $projectRoot 'docs\group-quickstart.txt') -Destination (Join-Path $groupStage '使用说明.txt')
     foreach ($name in @('LICENSE','ASSET_NOTICE.md')) { Copy-RootFile $name $groupStage }
+    Copy-SharingFiles $groupStage
     $nativeGroupName = '小黑-Codex原生外观'
     $nativeGroupStage = Join-Path $stageRoot $nativeGroupName
     New-Item -ItemType Directory -Path $nativeGroupStage | Out-Null

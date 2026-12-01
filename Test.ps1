@@ -11,11 +11,12 @@ $compiler = Join-Path $framework 'csc.exe'
 $wpf = Join-Path $framework 'WPF'
 $references = @('System.dll','System.Core.dll','System.Device.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll','System.Web.Extensions.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $references += @('WindowsBase.dll','PresentationCore.dll','PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $wpf $_) }
+$references += '/reference:' + (Join-Path $framework 'System.IO.Compression.dll')
 $testRoot = Join-Path $PSScriptRoot ('build\tests\' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 $previousData = $env:XIAOHEI_DATA_DIR
 try {
-    foreach ($name in @('ModelTests','ClockTests','SpriteTests','LocationFocusTests','AudioTests','UiSmokeTests')) {
+    foreach ($name in @('ModelTests','ClockTests','SpriteTests','PetPackTests','LocationFocusTests','AudioTests','UiSmokeTests')) {
         $source = Join-Path $PSScriptRoot ('tests\' + $name + '.cs')
         if (!(Test-Path -LiteralPath $source)) { throw ('Required test is missing: ' + $name) }
         $testExe = Join-Path $appRoot ($name + '.exe')

@@ -3,6 +3,7 @@
 本项目是以罗小黑和嘿咻为参考的个人同人桌面伙伴，与《罗小黑战记》及其权利方无关联，也不是官方产品。
 
 - 项目的原创程序代码、脚本和说明文档采用根目录的 MIT 许可。
+- 独立示例「柚子兔」使用本项目 AI 辅助生成的透明底兔子插画。源图见 `examples/yuzu.png`。欢迎用这张图练习制作、修改与分享自己的桌宠。
 - 罗小黑、嘿咻、皇受、比丢、无限及相关角色名称、造型、标识与其他第三方权益仍归各自权利方所有。独立版中的抛叶扑接和捉迷藏为本项目设计的互动。角色背景可见[动画官方人物介绍](https://luoxiaohei-movie.com/tv/character/)。
 - `src/GuestArt.cs`、`src/GuestPoses.cs`、`src/ShapeChange.cs`、`src/TailAnimation.cs`、`src/HumanFormArt.cs`、`src/HumanFaceArt.cs` 中的皇受、嘿咻、比丢和小黑人形造型、衍生预览属于同人角色素材。交互逻辑可按 MIT 复用，角色权益按本说明处理。
 - `assets/xiaohei/`、`native/xiaohei-heixiu/`、`src/pet.ico` 以及展示这些角色的 `media/` 预览不在代码 MIT 许可的授权范围内。相关角色图像是在用户提供的参考基础上用 AI 生成或绘制的衍生视觉素材。`editor/default-sprite.js` 内嵌的 Base64 图像字节也属于角色素材，不因保存在脚本文件中就取得 MIT 素材授权；编辑器的通用程序逻辑仍按 MIT 复用。`src/PetArt.cs` 中备用绘图的角色造型也不因此获得角色权益的转授权；通用播放、交互和设置代码仍按 MIT 复用。
