@@ -75,7 +75,8 @@ if ($IncludeSource) {
 
 Copy-Item -LiteralPath $windowsZip -Destination (Join-Path $stageRoot 'Xiaohei-Windows.zip')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'media/play-demo.mp4') -Destination (Join-Path $stageRoot 'Xiaohei-Demo.mp4')
-$assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack','Xiaohei-Demo.mp4')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'media/play-cover.jpg') -Destination (Join-Path $stageRoot 'Xiaohei-Cover.jpg')
+$assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack','Xiaohei-Demo.mp4','Xiaohei-Cover.jpg')
 if ($IncludeSource) {
     Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $stageRoot 'Xiaohei-Source.zip')
     $assetNames += 'Xiaohei-Source.zip'

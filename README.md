@@ -4,7 +4,7 @@
 
 Windows 独立版里，鼠标移到宠物身上，向上滚一次就能抛球，向下滚一次就能让它跟着鼠标走。换成自己的宠物后也能玩。另提供可随任务状态变化的 Codex 原生小黑外观。
 
-柚子兔现在会先蹲低、后腿蹬地，往前跳一小段，前爪落地后再追。把鼠标移到另一侧，可以看到它落稳再转身。[观看 Windows 实机演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4)
+柚子兔现在会先蹲低、后腿蹬地，往前跳一小段，前爪落地后再追。把鼠标移到另一侧，可以看到它落稳再转身。[观看 Windows 实机演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
 
 ![柚子兔和小黑在 Windows 上的实机互动](media/play-demo.gif)
 
