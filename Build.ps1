@@ -22,6 +22,7 @@ $references += '/reference:' + (Join-Path $framework 'System.IO.Compression.dll'
 $executable = Join-Path $outputRoot 'XiaoheiCompanion.exe'
 $arguments = @('/nologo','/target:winexe','/platform:anycpu','/optimize+','/utf8output','/codepage:65001','/langversion:5',('/out:' + $executable),('/win32manifest:' + (Join-Path $sourceRoot 'app.manifest')),('/resource:' + $atlas + ',Xiaohei.DefaultAtlas.png')) + $references
 if (Test-Path -LiteralPath (Join-Path $sourceRoot 'pet.ico')) { $arguments += '/win32icon:' + (Join-Path $sourceRoot 'pet.ico') }
+$arguments += '/resource:' + (Join-Path $PSScriptRoot 'examples/yuzu.petpack') + ',Xiaohei.Yuzu.petpack'
 $arguments += '/resource:' + $catVoice + ',Xiaohei.CatAnswer.wav'
 $arguments += '/resource:' + (Join-Path $PSScriptRoot 'assets\wuxian\mentor.png') + ',Xiaohei.Mentor.png'
 $sources = @(Get-ChildItem -LiteralPath $sourceRoot -Filter '*.cs' -File | Sort-Object Name)

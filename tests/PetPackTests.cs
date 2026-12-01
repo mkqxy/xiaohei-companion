@@ -29,7 +29,7 @@ public static class PetPackTests {
         try {action();}catch(ArgumentException){return;}catch(InvalidDataException){return;}
         throw new Exception("Invalid pack was accepted");
     }
-    [STAThread] public static void Main() {
+    [STAThread] public static void Main(string[] args) {
         Directory.CreateDirectory(Store.Dir);
         var shared=new CustomizationProfile{name="豆豆",greeting="你好",scale=.61,animationSpeed=1.5,quiet=true,waterMinutes=40,
             customActions=new[]{new CustomAction{label="碰个爪",animation="waving",message="啪"}}};
@@ -78,6 +78,14 @@ public static class PetPackTests {
         }
         Reject(delegate{PetPack.Open(invalid);});
         Check(File.ReadAllText(Local("note.txt"))==note,"Unrecognized pack entries were extracted.");
+        Check(!atlas.BoundsInHops && !SpriteAtlas.BuiltIn.BoundsInHops,"Standard skins must retain their original movement.");
+        var rabbit=PetPack.Open(args[1]).Install(current);
+        Check(SpriteAtlas.Current.BoundsInHops,"Yuzu is missing its hop cycle.");
+        string reexport=Local("rabbit-roundtrip.petpack");
+        PetPack.Export(reexport,rabbit);
+        SpriteAtlas.Reset();
+        PetPack.Open(reexport).Install(rabbit);
+        Check(SpriteAtlas.Current.BoundsInHops,"Sharing a rabbit discarded its hop cycle.");
         Console.WriteLine("PASS: single-picture animation, share scope, round trip, persistence and rollback.");
     }
 }

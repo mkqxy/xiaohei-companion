@@ -68,3 +68,7 @@
 ## 3.10 的桌面互动参考
 
 2026-12-01 查阅 VS Code Pets 的项目说明后，选用“抛球让宠物追逐”这一交互思路。桌面版自行实现球的弹跳、接球回程和限时跟随鼠标，沿用当前桌宠的图集。[VS Code Pets 使用说明](https://github.com/tonybaloney/vscode-pets#using-vs-code-pets)
+
+## 3.10.1 的柚子兔跳跃
+
+兔子跳跃时两条后腿一起蹬地，前后肢接触地面的时刻不同。柚子兔的四个动作按这一顺序编排，姿势和停顿按桌宠的小尺寸调整。[兔后肢运动学与地面接触实验](https://pmc.ncbi.nlm.nih.gov/articles/PMC9208372/) · [兔跳跃的运动学研究](https://pubmed.ncbi.nlm.nih.gov/16022984/)

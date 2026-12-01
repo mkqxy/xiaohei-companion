@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -65,6 +65,31 @@ public static class UiSmokeTests {
    Check(Math.Abs(pet.Height-catHeight)<1&&Math.Abs(pet.Top-savedTop)<2&&Math.Abs(pet.PawBaseline-baseline)<2,"Returning to cat restores and saves the compact window at scale "+scale);
   }
  }
+ static void CheckRabbitFetch(PetWindow pet,string sample) {
+  double originalLeft=pet.Left;
+  var previous=pet.Profile;
+  var update=typeof(PetWindow).GetMethod("UpdateDesktopPlay",BindingFlags.Instance|BindingFlags.NonPublic);
+  var lift=typeof(PetArt).GetField("HopLift",BindingFlags.Instance|BindingFlags.NonPublic);
+  try{
+   PetPack.Open(sample).Install(previous);
+   pet.TossBall();
+   double start=(double)Get(pet,"gameStarted"),duration=(double)Get(pet,"outboundDuration");
+   int hops=(int)Get(pet,"fetchHops");
+   Check(hops>=1,"Rabbit fetch should plan a whole number of hops.");
+   double period=duration/hops,launch=start+.30;
+   update.Invoke(pet,new object[]{launch+.12*period,.04});
+   Check(Math.Abs(pet.Left-originalLeft)<.1 && (double)lift.GetValue(pet.Art)==0,"Rabbit feet must stay put while crouching.");
+   update.Invoke(pet,new object[]{launch+.46*period,.04});
+   double mid=pet.Left;
+   Check(Math.Abs(mid-originalLeft)>1 && (double)lift.GetValue(pet.Art)>.05,"Rabbit should move forward above the ground mid-hop.");
+   update.Invoke(pet,new object[]{launch+.81*period,.04});
+   double landed=pet.Left;
+   update.Invoke(pet,new object[]{launch+.96*period,.04});
+   Check(Math.Abs(landed-originalLeft)>Math.Abs(mid-originalLeft) && Math.Abs(pet.Left-landed)<.75 && (double)lift.GetValue(pet.Art)==0,"A rabbit should settle on its feet before its next hop. Origin/air/land/settled/lift: "+originalLeft+"/"+mid+"/"+landed+"/"+pet.Left+"/"+lift.GetValue(pet.Art));
+   update.Invoke(pet,new object[]{start+20,.04});
+   Check(Math.Abs(pet.Left-originalLeft)<1,"Rabbit fetch should finish back at home.");
+  }finally{SpriteAtlas.Reset();pet.Left=originalLeft;pet.Save();}
+ }
  static void Gesture(PetWindow pet,PetGestureKind kind){typeof(PetWindow).GetMethod("HandleGesture",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,new object[]{new PetGesture(kind,false)});}
  static void CheckDesktopGames(PetWindow pet,ContextMenu menu){
   var update=typeof(PetWindow).GetMethod("UpdateDesktopPlay",BindingFlags.Instance|BindingFlags.NonPublic);
@@ -111,6 +136,7 @@ public static class UiSmokeTests {
   pet.Top=area.Bottom-pet.Height-8;pet.FinishPetDrag();Check(pet.Pref.DockToTaskbar,"Dragging near the edge snaps the pet back");
   var ctx=(ContextMenu)typeof(PetWindow).GetMethod("BuildContext",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,null);
   CheckDesktopGames(pet,ctx);
+  CheckRabbitFetch(pet,a[1]);
   var sizeItem=ctx.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"桌宠大小"));var box=(StackPanel)((MenuItem)sizeItem.Items[0]).Header;
   var scaleSlider=box.Children.OfType<Slider>().Single();scaleSlider.Value=.4;Check(Math.Abs(pet.Pref.Scale-.4)<.001,"Context slider resizes the actual pet");
   CheckFormScale(pet);

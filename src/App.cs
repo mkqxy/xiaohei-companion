@@ -272,9 +272,22 @@ public sealed partial class PetWindow : Window {
         bool walk=canRoam && roamTime<7;
         if(canRoam)roamTime=(roamTime+dt)%24;
         string next=t<animationUntil?requestedAnimation:Timer.Running&&!Companion.Sleeping?"running":"idle";
-        if(explicitMove||walk){var area=WorkArea();if(walk&&!explicitMove){if(roamDestination<area.Left+10||roamDestination>area.Right-Width-10||Math.Abs(Left-roamDestination)<4)roamDestination=area.Left+12+random.NextDouble()*Math.Max(0,area.Width-Width-24);movementDirection=Math.Sign(roamDestination-Left);if(movementDirection==0)movementDirection=1;}
+        art.HopColumn=-1;art.HopLift=0;
+        if(explicitMove||walk){var area=WorkArea();if(walk&&!explicitMove){if(roamDestination<area.Left+10||roamDestination>area.Right-Width-10||Math.Abs(Left-roamDestination)<(UsesRabbitGait?Math.Max(4,BoundLength*.14):4))roamDestination=area.Left+12+random.NextDouble()*Math.Max(0,area.Width-Width-24);movementDirection=Math.Sign(roamDestination-Left);if(movementDirection==0)movementDirection=1;}
             if(Left<=area.Left+1&&movementDirection<0)movementDirection=1;if(Left>=area.Right-Width-1&&movementDirection>0)movementDirection=-1;
-            Left=Math.Max(area.Left,Math.Min(area.Right-Width,Left+movementDirection*62*dt*Profile.animationSpeed));next=movementDirection<0?"running-left":"running-right";if(explicitMove)requestedAnimation=next;
+            if(UsesRabbitGait) {
+                double target=explicitMove?(movementDirection<0?area.Left:area.Right-Width):roamDestination;
+                next=BoundToward(t,target,area,BoundDuration*(explicitMove?1:1.30));
+            } else {
+                Left=Math.Max(area.Left,Math.Min(area.Right-Width,Left+movementDirection*62*dt*Profile.animationSpeed));
+                next=movementDirection<0?"running-left":"running-right";
+            }
+            if(explicitMove && next!="waiting")requestedAnimation=next;
+        }
+        if(!explicitMove && !walk && desktopGame==DesktopGame.None && freeHopActive) {
+            if(!pressing && !Companion.Sleeping && !Timer.Running && UsesRabbitGait)
+                next=BoundToward(t,hopTo,WorkArea(),BoundDuration);
+            else ResetHop();
         }
         if(dragging)next="waiting";
         string gamePose=UpdateDesktopPlay(t,dt);
@@ -409,7 +422,7 @@ public sealed partial class PocketWindow:Window {
         display.Children.Add(UI.Text("嘿咻和小黑在同一张动画中，一起陪着你。",12,UI.Muted));display.Children.Add(UI.Check("偶尔自己做个小动作",pet.Pref.AutoExpressions,delegate(bool b){pet.Pref.AutoExpressions=b;pet.Profile.autoExpressions=b;pet.Save();}));
         display.Children.Add(UI.Check("贴住任务栏上沿",pet.Pref.DockToTaskbar,pet.SetDocked));display.Children.Add(pet.SizeChooser());page.Children.Add(UI.Card(display));
         var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n小黑无需联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
-        var about=UI.Text("小黑桌面伙伴 3.10.0\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
+        var about=UI.Text("小黑桌面伙伴 3.10.1\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
     }
     public void RefreshLive(){
         if(roamingControl!=null && roamingControl.IsChecked!=pet.Pref.Roaming)roamingControl.IsChecked=pet.Pref.Roaming;

@@ -39,7 +39,9 @@ public sealed partial class PetArt : FrameworkElement {
  private double snackSince = Double.NegativeInfinity;
  public void ServeSnack() { snackSince = Clock; InvalidateVisual(); }
  public void ClearSnack() { snackSince = Double.NegativeInfinity; }
- public void CopyStateFrom(PetArt source){Animation=source.Animation;AnimationElapsed=source.AnimationElapsed;AnimationSpeed=source.AnimationSpeed;GazeX=source.GazeX;GazeY=source.GazeY;TrackGaze=source.TrackGaze;UseSprite=source.UseSprite;Clock=source.Clock;Blink=source.Blink;Expression=source.Expression;ExpressionAge=source.ExpressionAge;Sleeping=source.Sleeping;snackSince=source.snackSince;CopyFormFrom(source);InvalidateVisual();}
+ internal int HopColumn=-1;
+ internal double HopLift;
+ public void CopyStateFrom(PetArt source){HopColumn=source.HopColumn;HopLift=source.HopLift;Animation=source.Animation;AnimationElapsed=source.AnimationElapsed;AnimationSpeed=source.AnimationSpeed;GazeX=source.GazeX;GazeY=source.GazeY;TrackGaze=source.TrackGaze;UseSprite=source.UseSprite;Clock=source.Clock;Blink=source.Blink;Expression=source.Expression;ExpressionAge=source.ExpressionAge;Sleeping=source.Sleeping;snackSince=source.snackSince;CopyFormFrom(source);InvalidateVisual();}
  void DrawSprite(DrawingContext d, SpriteAtlas atlas) {
     int row = SpriteTimeline.Row(Animation);
     if (row < 0) row = 0;
@@ -48,6 +50,10 @@ public sealed partial class PetArt : FrameworkElement {
     if (look >= 0) { row = 9 + look / 8; col = look % 8; }
     Rect r = SpriteBounds();
     if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) return;
+    if (HopColumn>=0 && atlas.BoundsInHops && (row==1 || row==2)) {
+        col=HopColumn;
+        r.Offset(0,-HopLift*r.Height);
+    }
     double snackAge = Clock - snackSince;
     bool hasSnack = !Sleeping && snackAge >= 0 && snackAge < 4;
     if (!Sleeping && !hasSnack) { d.DrawImage(atlas.Frame(row,col),r); return; }

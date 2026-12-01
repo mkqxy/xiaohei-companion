@@ -21,3 +21,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-Installer.ps1
 `scripts/Test-Installer.ps1` 只向项目 `build` 内的临时 Codex 目录安装，覆盖首次安装、重复安装、更新备份、非法文件和提交失败回滚，不修改真正的萌宠目录。
 
 `.github/workflows/build.yml` 为手动触发、推送和拉取请求准备了 Windows 构建及检查流程。文件存在不表示仓库已经创建或在线 CI 已通过；以实际运行结果为准。
+
+## 调整柚子兔的四个姿势
+
+修改 `examples/yuzu-poses/` 里的透明 PNG，保留朝右的方向和原来的画布大小。在已安装 Python 和 Pillow 的环境运行下面的命令，生成的分享包可以直接拖到桌宠身上试玩。
+
+```powershell
+python scripts/build_rabbit_poses.py build/yuzu-new.petpack
+```

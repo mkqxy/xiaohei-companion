@@ -13,16 +13,15 @@ $projectRoot = [IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $version = (Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION') -Raw).Trim()
 if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9.]+)?$') { throw 'Invalid VERSION.' }
 $fileVersion = $Matches[1] + '.' + $Matches[2] + '.' + $Matches[3] + '.0'
-$shortVersion = $Matches[1] + '.' + $Matches[2]
 $tag = 'v' + $version
 $prerelease = $version.Contains('-')
 if (!$PackageDirectory) { $PackageDirectory = Join-Path $projectRoot 'releases' }
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $projectRoot ('releases\publish\' + $tag) }
 $packages = [IO.Path]::GetFullPath($PackageDirectory)
 $outRoot = [IO.Path]::GetFullPath($OutputDirectory)
-$groupName = '小黑桌面版-' + $shortVersion + '-Windows'
+$groupName = '小黑桌面版-' + $version + '-Windows'
 $windowsZip = Join-Path $packages ($groupName + '.zip')
-$sourceZip = Join-Path $packages ('小黑桌宠-' + $shortVersion + '-源码.zip')
+$sourceZip = Join-Path $packages ('小黑桌宠-' + $version + '-源码.zip')
 $nativeZip = Join-Path $packages '小黑-Codex原生外观.zip'
 if (!(Test-Path -LiteralPath $windowsZip -PathType Leaf)) {
     throw ('Run scripts/Package-Release.ps1 -GroupShare first. Missing: ' + $windowsZip)
@@ -75,7 +74,8 @@ if ($IncludeSource) {
 }
 
 Copy-Item -LiteralPath $windowsZip -Destination (Join-Path $stageRoot 'Xiaohei-Windows.zip')
-$assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'media/play-demo.mp4') -Destination (Join-Path $stageRoot 'Xiaohei-Demo.mp4')
+$assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack','Xiaohei-Demo.mp4')
 if ($IncludeSource) {
     Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $stageRoot 'Xiaohei-Source.zip')
     $assetNames += 'Xiaohei-Source.zip'

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
@@ -36,6 +38,7 @@ public sealed class SpriteAtlas {
     readonly BitmapSource[] cells=new BitmapSource[88];
     BitmapSource sheet;
     static SpriteAtlas current,builtIn;static bool attempted;
+    public bool BoundsInHops {get;private set;}
     public bool IsCustomSkin {get;private set;}
     public static SpriteAtlas BuiltIn {get {
         if(builtIn!=null)return builtIn;
@@ -58,10 +61,27 @@ public sealed class SpriteAtlas {
         return current;
     }}
     public static SpriteAtlas LoadFile(string file){using(var stream=File.OpenRead(file)){return Load(stream);}}
-    public static SpriteAtlas Load(Stream stream){
+    public static SpriteAtlas Load(Stream stream){return Load(stream,true);}
+    static SpriteAtlas Load(Stream stream,bool upgradeLegacy){
         var size=PictureSkin.PngSize(stream);
         if(size.Width!=Width||size.Height!=Height)throw new ArgumentException("图集必须是 1536 × 2288 像素，8 列、11 行。");
-        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.StreamSource=stream;image.EndInit();image.Freeze();
+        // Upgrade precisely the shipped 3.10.0 Yuzu atlas, including installed or renamed copies.
+        if(upgradeLegacy) using(var hash=SHA256.Create()) {
+            string digest=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","");
+            stream.Position=0;
+            if(digest=="DD2F4A542114D92C9C046583CCC3C5F2B3BA1CFB9EF574E77186A976A561EB93") {
+                using(var bundled=Assembly.GetExecutingAssembly().GetManifestResourceStream("Xiaohei.Yuzu.petpack"))
+                using(var zip=new ZipArchive(bundled,ZipArchiveMode.Read))
+                using(var entry=zip.GetEntry("spritesheet.png").Open())
+                using(var upgraded=new MemoryStream()) {
+                    entry.CopyTo(upgraded);upgraded.Position=0;return Load(upgraded,false);
+                }
+            }
+        }
+        var decoder=new PngBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+        var image=decoder.Frames[0];
+        var metadata=image.Metadata as BitmapMetadata;
+        bool bounds=metadata!=null && metadata.GetQuery("/tEXt/{str=PetGait}") as string=="bound-v1";
         if(image.PixelWidth!=Width||image.PixelHeight!=Height)throw new ArgumentException("图集必须是 1536 × 2288 像素，8 列、11 行。");
         var rgba=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);rgba.Freeze();byte[] data=new byte[Width*Height*4];rgba.CopyPixels(data,Width*4,0);
         bool transparent=false;for(int p=3;p<data.Length;p+=4)if(data[p]==0){transparent=true;break;}
@@ -72,12 +92,17 @@ public sealed class SpriteAtlas {
             if(used&&!occupied)throw new ArgumentException("图集中有空白动作单元，请补齐九类动画和十六个视线方向。");
             if(!used&&!(row==0&&col==6)&&occupied)throw new ArgumentException("未使用的图格必须透明，请使用原生 v2 布局。");
         }
-        var atlas=new SpriteAtlas{sheet=rgba};for(int row=0;row<11;row++)for(int col=0;col<8;col++){var cell=new CroppedBitmap(rgba,new Int32Rect(col*CellWidth,row*CellHeight,CellWidth,CellHeight));cell.Freeze();atlas.cells[row*8+col]=cell;}return atlas;
+        var atlas=new SpriteAtlas{sheet=rgba,BoundsInHops=bounds};for(int row=0;row<11;row++)for(int col=0;col<8;col++){var cell=new CroppedBitmap(rgba,new Int32Rect(col*CellWidth,row*CellHeight,CellWidth,CellHeight));cell.Freeze();atlas.cells[row*8+col]=cell;}return atlas;
     }
     internal byte[] ShareablePng(){
         // Export only the loaded pixels, including all authored animation and gaze cells.
         var encoder=new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(sheet,null,null,null));
+        BitmapMetadata metadata=null;
+        if(BoundsInHops) {
+            metadata=new BitmapMetadata("png");
+            metadata.SetQuery("/tEXt/{str=PetGait}","bound-v1");
+        }
+        encoder.Frames.Add(BitmapFrame.Create(sheet,null,metadata,null));
         using(var output=new MemoryStream()){encoder.Save(output);return output.ToArray();}
     }
     public BitmapSource Frame(int row,int column){if(row<0||row>10||column<0||column>7)throw new ArgumentOutOfRangeException();return cells[row*8+column];}

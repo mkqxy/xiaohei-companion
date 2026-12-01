@@ -49,13 +49,15 @@ public sealed partial class PetWindow {
         throwSide = roomRight >= roomLeft ? 1 : -1;
         double distance = Math.Min(Math.Max(0, Math.Max(roomRight, roomLeft)), Math.Min(310, area.Width * .26));
         throwTarget = throwOrigin + throwSide * distance;
-        outboundDuration = Math.Max(.90, distance / 177);
+        fetchHops = UsesRabbitGait ? Math.Max(1,(int)Math.Ceiling(distance/BoundLength)) : 0;
+        outboundDuration = fetchHops>0 ? fetchHops*BoundDuration : Math.Max(.90, distance / 177);
         toy = new ToyBallWindow(this, Math.Max(17, Math.Min(35, art.SpriteBounds().Height * .18)));
         UpdateFetch(0, area);
         toy.Show();
     }
 
     void CancelDesktopPlay() {
+        ResetHop();
         desktopGame = DesktopGame.None;
         if (toy != null) { toy.Close(); toy = null; }
     }
@@ -73,11 +75,20 @@ public sealed partial class PetWindow {
         double age = now - gameStarted;
         Rect area = WorkArea();
         if (desktopGame == DesktopGame.Fetch) return UpdateFetch(age, area);
-        if (age >= 8) { CancelDesktopPlay(); return null; }
+        if (age >= 8) {
+            if (freeHopActive && UsesRabbitGait && now<hopStarted+hopDuration)
+                return BoundToward(now,hopTo,area,BoundDuration);
+            if(freeHopActive) Left=Confine(hopTo,area.Left,area.Right-Width);
+            CancelDesktopPlay(); return null;
+        }
         NativePoint point;
         if (!GetCursorPos(out point)) return "waiting";
         // Both coordinates are local DIPs, including on scaled secondary monitors.
         double dx = PointFromScreen(new Point(point.X, point.Y)).X - Width / 2;
+        if(UsesRabbitGait) {
+            double gap=Math.Max(0,Math.Abs(dx)-Math.Max(20,art.SpriteBounds().Width*.34));
+            return BoundToward(now,Left+Math.Sign(dx)*gap,area,BoundDuration);
+        }
         return FollowStep(dx, dt, area);
     }
 
@@ -118,7 +129,7 @@ public sealed partial class PetWindow {
                 double p = (launch - .84) / .16;
                 lift = arc * .08 * 4 * p * (1 - p);
             }
-            Left = Confine(throwOrigin + (throwTarget - throwOrigin) * SmoothPlay((age - .30) / outboundDuration), area.Left, area.Right - Width);
+            PlaceFetchLeg(throwOrigin,throwTarget,age-.30,area);
             pose = age < .30 ? "review" : age < catchTime ? (throwSide < 0 ? "running-left" : "running-right") : "waiting";
             // Lift the ball and bring it to the other side as the pet turns.
             if (age >= catchTime) {
@@ -128,12 +139,11 @@ public sealed partial class PetWindow {
             }
         } else {
             int facing = -throwSide;
-            double p = SmoothPlay((age - returnTime) / outboundDuration);
-            Left = Confine(throwTarget + (throwOrigin - throwTarget) * p, area.Left, area.Right - Width);
+            PlaceFetchLeg(throwTarget,throwOrigin,age-returnTime,area);
             double drop = SmoothPlay((age - homeTime) / .28);
             ballX = Left + centerOffset + facing * (contact + 8 * drop);
             lift = bounds.Height * .30 * (1 - drop);
-            if (age < homeTime) lift += 2.5 * Math.Abs(Math.Sin((age - returnTime) * 11));
+            if (age < homeTime) lift += UsesRabbitGait ? art.HopLift*bounds.Height : 2.5*Math.Abs(Math.Sin((age-returnTime)*11));
             pose = age < homeTime ? (facing < 0 ? "running-left" : "running-right") : "waving";
         }
         toy.Place(Confine(ballX - toy.Width / 2, area.Left, area.Right - toy.Width),

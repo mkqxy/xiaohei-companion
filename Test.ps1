@@ -26,6 +26,8 @@ try {
         New-Item -ItemType Directory -Path $env:XIAOHEI_DATA_DIR -Force | Out-Null
         if ($name -eq 'SpriteTests') {
             & $testExe $env:XIAOHEI_DATA_DIR (Join-Path $PSScriptRoot 'tests\fixtures\browser-profile.json')
+        } elseif ($name -eq 'UiSmokeTests' -or $name -eq 'PetPackTests') {
+            & $testExe $env:XIAOHEI_DATA_DIR (Join-Path $PSScriptRoot 'examples\yuzu.petpack')
         } else {
             & $testExe $env:XIAOHEI_DATA_DIR
         }
