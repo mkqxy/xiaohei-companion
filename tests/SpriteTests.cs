@@ -14,6 +14,28 @@ public static class SpriteTests {
     byte[] pixels=new byte[192*208*4];b.CopyPixels(pixels,192*4,0);return pixels;
  }
  static bool Same(byte[] a,byte[] b){return System.Collections.StructuralComparisons.StructuralEqualityComparer.Equals(a,b);}
+ static Rect IronPixels(PetArt art,double lookX,double lookY) {
+    art.GazeX=lookX;art.GazeY=lookY;byte[] pixels=Snapshot(art);
+    Rect bounds=Rect.Empty;
+    for(int y=0;y<208;y++)for(int x=0;x<192;x++){
+        int p=(y*192+x)*4;
+        // Sample the opaque slate face of the weights, independent of antialiasing.
+        if(pixels[p]==0x78 && pixels[p+1]==0x6D && pixels[p+2]==0x56 && pixels[p+3]==255)
+            bounds.Union(new Point(x,y));
+    }
+    return bounds;
+ }
+ static void TestGuidingMetal() {
+    var art=new PetArt{Width=192,Height=208,Clock=0};
+    art.SetHumanForm(true,false);art.BeginMetalPractice();art.Clock=2;
+    Rect left=IronPixels(art,-1,0),right=IronPixels(art,1,0),up=IronPixels(art,0,-1),down=IronPixels(art,0,1);
+    Check(!left.IsEmpty && right.Left-left.Left>=18 && down.Top-up.Top>=18,"Hovering metal follows the pointer horizontally and vertically at pet scale");
+    Check(left.Left>0 && right.Right<67 && up.Top>34 && down.Bottom<95,"Guided pieces stay in a small pocket beside the hand");
+    art.Clock=3.46;
+    Check(IronPixels(art,-1,-1)==IronPixels(art,1,1),"Lowered weights settle together independently of the cursor");
+    art.Clock=3.91;
+    Check(!art.MetalPracticeActive && IronPixels(art,0,0).IsEmpty,"Practice returns cleanly to idle without a lingering prop");
+ }
  static void TestShapeChangesWithCustomSkin() {
     // A magenta square is deliberately unrelated to the tail and feet mask
     // in the default animation. Any reuse of the mask changes rendered pixels.
@@ -38,6 +60,7 @@ public static class SpriteTests {
     SpriteAtlas.Reset();
  }
  [STAThread] public static void Main(string[] args){
+  TestGuidingMetal();
   Check(SpriteTimeline.FrameAt("jumping",.139,1)==0&&SpriteTimeline.FrameAt("jumping",.140,1)==1,"Duration boundary advances exactly to the next native frame");
   Check(SpriteTimeline.FrameAt("jumping",.84,1)==0,"One complete jump returns to its first frame");
   Check(SpriteTimeline.FrameAt("idle",1.0,1)==0&&SpriteTimeline.FrameAt("idle",1.68,1)==1,"Idle retains native calm sixfold timing");
@@ -64,6 +87,11 @@ public static class SpriteTests {
   Check(gestures.Tick(6.9).Kind==PetGestureKind.None&&gestures.Move(12),"A hold fires once and may still become a drag without losing capture");gestures.Up(7);Check(gestures.Tick(8).Kind==PetGestureKind.None,"Releasing a hold cannot also generate a single tap");
   gestures.Down(9,false,false);gestures.Up(9.1);gestures.CancelPendingTap();Check(gestures.Tick(10).Kind==PetGestureKind.None,"An explicit toolbar or CLI action supersedes a pending click");
   gestures.Down(11,false,false);gestures.Cancel();Check(!gestures.Pressed&&gestures.Tick(12).Kind==PetGestureKind.None,"Unexpected capture loss clears a held contact and its delayed effects");
+  gestures.Down(14,false,false,true);gestures.Up(14.1);
+  Check(gestures.Down(14.2,false,true,true).Kind==PetGestureKind.None&&gestures.Pressed,"The second human press waits for a release or drag");
+  gestures.Move(12);Check(gestures.Up(14.3).Kind==PetGestureKind.None&&gestures.Tick(17).Kind==PetGestureKind.None,"Dragging on that second press never triggers training or a delayed greeting");
+  gestures.Down(18,false,false,true);gestures.Up(18.1);gestures.Down(18.2,false,true,true);
+  Check(gestures.Up(18.25).Kind==PetGestureKind.DoubleTap&&gestures.Tick(20).Kind==PetGestureKind.None,"A released pair of human taps requests exactly one training session");
   var visibility=new QuickToolbarVisibility();Check(!visibility.Visible(0,false,false),"Quick toolbar starts hidden");visibility.Enter();Check(visibility.Visible(0,false,false),"Hover reveals the quick toolbar immediately");visibility.Leave(1);
   Check(visibility.Visible(1.799,false,false)&&!visibility.Visible(1.8,false,false),"Toolbar remains clickable through the entire 800ms transparent gap crossing");
   Check(visibility.Visible(3,true,false)&&visibility.Visible(3,false,true),"Toolbar hover and a held press prevent it disappearing before a click");visibility.Enter();Check(visibility.Visible(20,false,false),"Re-entering cancels an old hide deadline");

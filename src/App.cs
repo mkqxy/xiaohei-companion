@@ -137,21 +137,29 @@ public sealed partial class PetWindow : Window {
         bubbleText.FontSize=13;bubbleText.Foreground=PetArt.B("#3F5441");bubbleText.TextWrapping=TextWrapping.Wrap;bubble.Child=bubbleText;root.Children.Add(bubble);
         toolbar.Margin=new Thickness(0,ToolbarSpace-34,0,0);toolbar.Opacity=0;toolbar.IsHitTestVisible=false;
         AddTool("变身","切换猫形和人形",ToggleForm);
-        AddTool("分身","放出或召回嘿咻",SplitTail);
-        AddTool("皇受","叫皇受来玩",VisitTabby);
+        formPlayTool=AddTool("分身","放出或召回嘿咻",delegate{if(art.HumanForm)PracticeMetal();else SplitTail();});
+        formFriendTool=AddTool("皇受","叫皇受来玩",delegate{if(art.HumanForm)VisitMaster();else VisitTabby();});
         AddTool("比丢","叫比丢来玩",VisitBidiu);
         AddTool("工具","专注陪伴与天气",OpenTools);
+        RefreshFormTools();
         root.Children.Add(toolbar);BuildFocusBadge();
         art.Cursor=Cursors.Hand;
         art.MouseWheel+=PlayWithWheel;
         art.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e) {
             CancelDesktopPlay();
-            bool buddy=art.IsHeyxiu(e.GetPosition(art));PetGesture gesture=gestures.Down(clock.Elapsed.TotalSeconds,buddy,e.ClickCount==2);
-            if(e.ClickCount==2){pressing=false;art.ReleaseMouseCapture();HandleGesture(gesture);e.Handled=true;return;}
-            HandleGesture(gesture);pressing=true;dragging=false;WakeForInteraction();PostponeAmbient();down=PointToScreen(e.GetPosition(this));lastDrag=down;original=new Point(Left,Top);art.CaptureMouse();e.Handled=true;
+            bool buddy=art.IsHeyxiu(e.GetPosition(art));PetGesture gesture=gestures.Down(clock.Elapsed.TotalSeconds,buddy,e.ClickCount==2,art.HumanForm);
+            if(!gestures.Pressed){pressing=false;art.ReleaseMouseCapture();HandleGesture(gesture);e.Handled=true;return;}
+            HandleGesture(gesture);WakeForInteraction();PostponeAmbient();
+            // Capture can immediately route a mouse move while WPF changes its target.
+            // Arm dragging only after that transition and store a screen-space origin.
+            if(art.CaptureMouse()){
+                down=PointerScreenPosition(e);lastDrag=down;original=new Point(Left,Top);
+                dragging=false;pressing=true;
+            } else {gestures.Cancel();dragging=false;pressing=false;}
+            e.Handled=true;
         };
-        art.MouseMove+=delegate(object s,MouseEventArgs e) { if(!pressing) return; Point p=PointToScreen(e.GetPosition(this));Vector delta=p-down;double dpi=GetDpi();dragging=gestures.Move(delta.Length/dpi);if(dragging) {ClearActionSound();art.CancelActing();art.CancelHeadNap();animationUntil=0;double horizontal=p.X-lastDrag.X;if(Math.Abs(horizontal)>=2*dpi){movementDirection=horizontal<0?-1:1;lastDrag=p;}Left=original.X+delta.X/dpi;Top=original.Y+delta.Y/dpi;} };
-        art.MouseLeftButtonUp+=delegate { if(!pressing)return;bool moved=dragging;gestures.Up(clock.Elapsed.TotalSeconds);pressing=false;art.ReleaseMouseCapture();if(moved)FinishPetDrag();dragging=false; };
+        art.MouseMove+=delegate(object s,MouseEventArgs e) { if(!pressing) return; Point p=PointerScreenPosition(e);Vector delta=p-down;double dpi=GetDpi();dragging=gestures.Move(delta.Length/dpi);if(dragging) {ClearActionSound();art.CancelActing();art.CancelHeadNap();animationUntil=0;double horizontal=p.X-lastDrag.X;if(Math.Abs(horizontal)>=2*dpi){movementDirection=horizontal<0?-1:1;lastDrag=p;}Left=original.X+delta.X/dpi;Top=original.Y+delta.Y/dpi;} };
+        art.MouseLeftButtonUp+=delegate { if(!pressing)return;bool moved=dragging;PetGesture gesture=gestures.Up(clock.Elapsed.TotalSeconds);pressing=false;art.ReleaseMouseCapture();if(moved)FinishPetDrag();dragging=false;HandleGesture(gesture); };
         art.LostMouseCapture+=delegate {if(pressing||dragging)gestures.Cancel();pressing=false;dragging=false;};
         root.MouseEnter+=delegate { hovered=true;toolbarVisibility.Enter();UpdateToolbar(clock.Elapsed.TotalSeconds); };
         root.MouseLeave+=delegate {hovered=false;toolbarVisibility.Leave(clock.Elapsed.TotalSeconds);UpdateToolbar(clock.Elapsed.TotalSeconds);};
@@ -165,6 +173,11 @@ public sealed partial class PetWindow : Window {
         BuildTray(); frame.Interval=TimeSpan.FromMilliseconds(40);frame.Tick+=Animate;frame.Start();tick.Interval=TimeSpan.FromSeconds(1);tick.Tick+=Tick;tick.Start();SetWater(Pref.WaterMinutes,false);
     }
     double GetDpi() { var p=PresentationSource.FromVisual(this); return p==null?1:p.CompositionTarget.TransformToDevice.M11; }
+    Point PointerScreenPosition(MouseEventArgs e) {
+        NativePoint position;
+        if(e.StylusDevice==null&&GetCursorPos(out position))return new Point(position.X,position.Y);
+        return PointToScreen(e.GetPosition(this));
+    }
     public Rect WorkArea() {
         double dpi=GetDpi();var screen=Forms.Screen.FromPoint(new System.Drawing.Point((int)((Left+Width/2)*dpi),(int)((Top+Height/2)*dpi)));
         var r=screen.WorkingArea;return new Rect(r.X/dpi,r.Y/dpi,r.Width/dpi,r.Height/dpi);
@@ -179,6 +192,13 @@ public sealed partial class PetWindow : Window {
     void PostponeAmbient(){nextExpression=clock.Elapsed.TotalSeconds+random.Next(35,71);}
     void HandleGesture(PetGesture gesture){
         if(gesture.Kind==PetGestureKind.None)return;
+        if(art.HumanForm){
+            if(Timer.Running||art.MasterActive)return;
+            if(gesture.Kind==PetGestureKind.DoubleTap)PracticeMetal();
+            else if(gesture.Kind==PetGestureKind.SingleTap)GreetAsHuman();
+            else PlayAnimation("waiting","我在听。");
+            return;
+        }
         if(gesture.Kind==PetGestureKind.DoubleTap){Play();return;}
         if(gesture.Buddy){HeadNap();return;}
         if(gesture.Kind==PetGestureKind.Hold){PlayAnimation("waiting","爪爪给你，我在这儿呢。");RespondAsCat("pet");return;}
@@ -252,9 +272,9 @@ public sealed partial class PetWindow : Window {
     void Notify(string title,string body){if(!IsVisible)Show();ClampToScreen();Say(title+"\n"+body,14,true);tray.BalloonTipTitle=title;tray.BalloonTipText=body;tray.ShowBalloonTip(6000);}
     void Animate(object sender,EventArgs e){
         double t=clock.Elapsed.TotalSeconds,dt=Math.Min(.12,t-lastFrame);lastFrame=t;
-        HandleGesture(gestures.Tick(t));UpdateToolbar(t);
+        art.Clock=t;HandleGesture(gestures.Tick(t));UpdateToolbar(t);
         if(!IsVisible&&(pocket==null||!pocket.IsVisible))return;
-        UpdateAudioSettings();UpdateCarryMotion(t);art.Clock=t;art.Sleeping=Companion.Sleeping;art.Hovered=hovered;
+        UpdateAudioSettings();UpdateCarryMotion(t);art.Sleeping=Companion.Sleeping;art.Hovered=hovered;
         UpdateSoundCue();if(tallLayout&&!art.HumanForm&&!art.MasterActive&&!art.IsChangingForm)UpdateFormLayout(false);
         if(t>expressionUntil)CurrentExpression=PetExpression.Idle;
         if(t>nextExpression&&CompanionReactions.CanAutoReact(Pref.AutoExpressions,Pref.Quiet,Companion.Sleeping,Timer.Running,hovered,pressing,t<animationUntil||art.HeadNapActive||art.Performing||desktopGame!=DesktopGame.None,pocket!=null&&pocket.IsVisible)){StartAnimation(reactions.NextAmbient(random),null,true);}
@@ -299,6 +319,7 @@ public sealed partial class PetWindow : Window {
     ContextMenu BuildContext(){
         var m=new ContextMenu{FontFamily=FontFamily,FontSize=14,Background=PetArt.B("#FFFDF7"),Foreground=PetArt.B("#344C3C")};
         Action<string,Action> add=(label,act)=>{var i=new MenuItem{Header=label,Padding=new Thickness(10,6,10,6)};i.Click+=delegate{act();};m.Items.Add(i);};
+        if(art.HumanForm){add("打招呼",GreetAsHuman);add("御金练习",PracticeMetal);m.Items.Add(new Separator());}
         add("抛球接回",TossBall);add("跟着鼠标走",FollowPointer);m.Items.Add(new Separator());
         add("找师父练习",VisitMaster);add("变身",ToggleForm);add("尾巴分身",SplitTail);add("皇受",VisitTabby);add("比丢",VisitBidiu);m.Items.Add(new Separator());
         var size=new MenuItem{Header="桌宠大小"};size.Items.Add(new MenuItem{Header=SizeChooser(),StaysOpenOnClick=true});m.Items.Add(size);
@@ -357,7 +378,8 @@ public sealed partial class PocketWindow:Window {
         var words=UI.Stack();words.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(words,1);hero.Children.Add(words);
         words.Children.Add(UI.Heading(pet.Profile.name));words.Children.Add(status);stats.Margin=new Thickness(0,10,0,0);words.Children.Add(stats);page.Children.Add(UI.Card(hero));
         var visits=new UniformGrid{Columns=2};
-        AddAction(visits,"找师父练习","跳进师父手心",pet.VisitMaster);AddAction(visits,"切换形态","猫形 / 人形",pet.ToggleForm);
+        if(pet.Art.HumanForm){AddAction(visits,"打招呼","单击人形小黑",pet.GreetAsHuman);AddAction(visits,"御金练习","双击人形小黑",pet.PracticeMetal);}
+        AddAction(visits,"找师父练习",pet.Art.HumanForm?"和无限师父打招呼":"跳进师父手心",pet.VisitMaster);AddAction(visits,"切换形态","猫形 / 人形",pet.ToggleForm);
         AddAction(visits,"尾巴分身","放出或召回嘿咻",pet.SplitTail);
         AddAction(visits,"皇受来串门","和小皇一起玩",pet.VisitTabby);
         AddAction(visits,"比丢来串门","和比丢一起玩",pet.VisitBidiu);
@@ -372,7 +394,7 @@ public sealed partial class PocketWindow:Window {
         actions.Children.Add(roamingControl);page.Children.Add(UI.Card(actions));
         if(pet.Profile.customActions.Length>0){var custom=UI.Stack();custom.Children.Add(UI.Heading("我的小动作"));var buttons=new UniformGrid{Columns=2};foreach(CustomAction entry in pet.Profile.customActions){CustomAction chosen=entry;var b=UI.Button(entry.label,delegate{pet.RunCustom(chosen);},false);b.Margin=new Thickness(0,0,6,7);buttons.Children.Add(b);}custom.Children.Add(buttons);page.Children.Add(UI.Card(custom));}
         page.Children.Add(UI.Card(cinema));
-        var hint=UI.Text("靠近小黑就能变身、分身或叫伙伴。双击小跳，拖动搬家。",12,UI.Muted);page.Children.Add(hint);
+        var hint=UI.Text(pet.Art.HumanForm?"单击小黑打招呼，双击练习御金，拖动搬家。":"靠近小黑就能变身、分身或叫伙伴。双击小跳，拖动搬家。",12,UI.Muted);page.Children.Add(hint);
     }
     public void RefreshAnimation(PetArt source){if(livePreview!=null)livePreview.CopyStateFrom(source);}
     void AddAction(Panel host,string title,string subtitle,Action action){var words=UI.Stack();var label=UI.Text(title,14,UI.Ink);label.FontWeight=FontWeights.SemiBold;words.Children.Add(label);var small=UI.Text(subtitle,10,UI.Muted);small.Margin=new Thickness(0,5,0,0);words.Children.Add(small);var b=UI.Button(title,action,false);b.Content=words;b.Margin=new Thickness(0,0,7,8);b.HorizontalContentAlignment=HorizontalAlignment.Left;System.Windows.Automation.AutomationProperties.SetName(b,title);host.Children.Add(b);}
@@ -422,7 +444,7 @@ public sealed partial class PocketWindow:Window {
         display.Children.Add(UI.Text("嘿咻和小黑在同一张动画中，一起陪着你。",12,UI.Muted));display.Children.Add(UI.Check("偶尔自己做个小动作",pet.Pref.AutoExpressions,delegate(bool b){pet.Pref.AutoExpressions=b;pet.Profile.autoExpressions=b;pet.Save();}));
         display.Children.Add(UI.Check("贴住任务栏上沿",pet.Pref.DockToTaskbar,pet.SetDocked));display.Children.Add(pet.SizeChooser());page.Children.Add(UI.Card(display));
         var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n小黑无需联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
-        var about=UI.Text("小黑桌面伙伴 3.10.1\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
+        var about=UI.Text("小黑桌面伙伴 3.11.0\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
     }
     public void RefreshLive(){
         if(roamingControl!=null && roamingControl.IsChecked!=pet.Pref.Roaming)roamingControl.IsChecked=pet.Pref.Roaming;

@@ -8,6 +8,7 @@ public sealed partial class PetArt {
     const string ShoeUpper="#323134", ShoeStrap="#B1962B", ShoeSole="#D3CBBE";
 
     void DrawBoy(DrawingContext d, bool split) {
+        BoyPose gesture=ReadBoyPose();
         bool running=Animation=="running-left" || Animation=="running-right";
         bool wave=Animation=="waving" && !Sleeping;
         bool thinking=(Animation=="review" || Animation=="running") && !Sleeping;
@@ -26,15 +27,23 @@ public sealed partial class PetArt {
         d.PushTransform(new ScaleTransform(.19,.19));
         d.PushTransform(new TranslateTransform(-400,-1104+(Sleeping?275:0)));
         if(Sleeping) DrawCrossedLegs(d);
+        else if(gesture.Active && gesture.Stance>.01) {
+            DrawBracedLeg(d,false,gesture.Stance);
+            DrawBracedLeg(d,true,gesture.Stance);
+            // The trousers stay joined down to the crotch as the feet open out.
+            Path(d,"M307,699 Q391,688 488,701 L480,763 Q442,768 417,796 Q403,814 392,834 Q380,804 357,786 Q340,772 310,766 Z",Trousers,null,0);
+            Path(d,"M370,724 Q367,747 377,785",null,"#282724",3.3);
+        }
         else if(running || leap>.001) {
             DrawMovingLeg(d,false,-stride,leap);
             DrawMovingLeg(d,true,stride,leap);
         } else DrawStandingLegs(d);
 
         double breath=Math.Sin(Clock*2.2);
+        d.PushTransform(new TranslateTransform(-5*gesture.Stance,18*gesture.Stance));
         d.PushTransform(new ScaleTransform(1,1+.0045*breath,397,710));
         // A small forward lean helps the running legs read at desktop size.
-        double lean=running?4.3:0;
+        double lean=gesture.Active?gesture.Lean:running?4.3:0;
         d.PushTransform(new RotateTransform(lean,398,706));
         double frontShoulder=running?stride*23:0, backShoulder=running?-stride*22:0;
         double frontElbow=running?25+stride*12:0, backElbow=running?20-stride*11:0;
@@ -42,19 +51,30 @@ public sealed partial class PetArt {
         if(leap>.001){frontShoulder=37*leap;backShoulder=-39*leap;frontElbow=35*leap;backElbow=-25*leap;}
         if(Sleeping){frontShoulder=-13;frontElbow=-34;backShoulder=10;backElbow=21;}
         if(eating || thinking){frontShoulder=-9;frontElbow=-111+(eating?5*Math.Sin(snackAge*5):0);}
-        DrawLayeredArm(d,false,backShoulder,backElbow,false);
-        if(!thinking && !eating && !Sleeping) DrawLayeredArm(d,true,frontShoulder,frontElbow,wave);
+        if(gesture.Active) {
+            frontShoulder=gesture.ShoulderL;frontElbow=gesture.ElbowL;
+            backShoulder=gesture.ShoulderR;backElbow=gesture.ElbowR;
+        }
+        bool backInFront=gesture.OpenRight && backShoulder>0;
+        if(!backInFront)DrawLayeredArm(d,false,backShoulder,backElbow,gesture.OpenRight);
+        if(!thinking && !eating && !Sleeping) DrawLayeredArm(d,true,frontShoulder,frontElbow,gesture.OpenLeft||(!gesture.Active&&wave));
         DrawTee(d);
+        if(backInFront)DrawLayeredArm(d,false,backShoulder,backElbow,true);
         if(thinking || eating || Sleeping) DrawLayeredArm(d,true,frontShoulder,frontElbow,false);
 
         double tilt=Sleeping?6:thinking?3:eating?2*Math.Sin(snackAge*6):wave?-3:Animation=="waiting"?3:0;
+        if(gesture.Active)tilt=gesture.HeadTilt;
+        d.PushTransform(new TranslateTransform(9*gesture.HeadTurn,0));
         d.PushTransform(new RotateTransform(tilt+breath*.26,400,392));
-        DrawReferenceHead(d,eating);
+        d.PushTransform(new ScaleTransform(1-.065*Math.Abs(gesture.HeadTurn),1,400,392));
+        DrawReferenceHead(d,eating,gesture);
+        d.Pop();d.Pop();d.Pop();
         d.Pop();d.Pop();d.Pop();
         d.Pop();d.Pop();
         if(running && Animation=="running-left")d.Pop();
         d.Pop();
         if(split) DrawClones(d,first,second,true);
+        DrawPracticePieces(d);
         if(eating) {
             E(d,60,195,17,3,"#91B5A0","#4B5F50",1.2);
             if(snackAge<3) {
@@ -126,6 +146,16 @@ public sealed partial class PetArt {
         Path(d,"M293,694 Q347,685 395,701 L392,789 Q394,849 391,905 L390,968 Q385,981 377,987 Q390,999 376,1016 L367,1028 Q345,1032 335,1020 Q344,998 319,992 Q294,986 279,1004 Q259,987 269,968 L274,961 Q253,936 259,902 Q265,845 274,795 Z",Trousers,HumanInk,3.8);
         Path(d,"M290,979 Q309,974 358,995 M369,725 Q366,747 381,800",null,"#282724",3.4);
         if(!left)d.Pop();d.Pop();d.Pop();
+    }
+
+    static void DrawBracedLeg(DrawingContext d,bool left,double stance) {
+        double foot=left?303:475;
+        // Shift the lead foot out, unlock the knees, and keep the back sole planted.
+        d.PushTransform(new TranslateTransform((left?-24:8)*stance,0));
+        d.PushTransform(new RotateTransform((left?-3.2:1.4)*stance,foot,1090));
+        d.PushTransform(new ScaleTransform(1,1-(left?.045:.038)*stance,foot,1097));
+        DrawMovingLeg(d,left,0,0);
+        d.Pop();d.Pop();d.Pop();
     }
 
     static void DrawCrossedLegs(DrawingContext d) {

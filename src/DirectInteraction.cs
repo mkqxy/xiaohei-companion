@@ -9,25 +9,33 @@ public struct PetGesture {
 public sealed class PetGestureController {
     public const double HoldSeconds=.65,DragDistance=6;
     readonly double doubleClickSeconds;
-    bool pressed,moved,held,buddy,pending,pendingBuddy;
+    bool pressed,moved,held,buddy,pending,pendingBuddy,doubleOnRelease;
     double pressedAt,singleAt;
     public bool Pressed {get{return pressed;}}
     public PetGestureController(double doubleClickSeconds){this.doubleClickSeconds=Math.Max(.1,doubleClickSeconds);}
-    public PetGesture Down(double now,bool isBuddy,bool isDoubleClick){
+    public PetGesture Down(double now,bool isBuddy,bool isDoubleClick,bool confirmDoubleOnRelease=false){
         PetGesture previous=new PetGesture();
-        if(isDoubleClick){Cancel();return new PetGesture(PetGestureKind.DoubleTap,isBuddy);}
-        if(pending)previous=new PetGesture(PetGestureKind.SingleTap,pendingBuddy);
+        if(isDoubleClick&&!confirmDoubleOnRelease){Cancel();return new PetGesture(PetGestureKind.DoubleTap,isBuddy);}
+        doubleOnRelease=isDoubleClick && pending && pendingBuddy==isBuddy;
+        if(pending&&!doubleOnRelease)previous=new PetGesture(PetGestureKind.SingleTap,pendingBuddy);
         pending=false;pressed=true;moved=false;held=false;buddy=isBuddy;pressedAt=now;return previous;
     }
     public bool Move(double distance){if(pressed&&distance>DragDistance){moved=true;CancelPendingTap();}return moved;}
-    public void Up(double now){if(pressed&&!moved&&!held){pending=true;pendingBuddy=buddy;singleAt=now+doubleClickSeconds;}pressed=false;}
+    public PetGesture Up(double now){
+        var result=new PetGesture();
+        if(pressed&&!moved&&!held){
+            if(doubleOnRelease)result=new PetGesture(PetGestureKind.DoubleTap,buddy);
+            else{pending=true;pendingBuddy=buddy;singleAt=now+doubleClickSeconds;}
+        }
+        pressed=false;doubleOnRelease=false;return result;
+    }
     public PetGesture Tick(double now){
         if(pressed&&!moved&&!held&&now-pressedAt>=HoldSeconds){held=true;CancelPendingTap();return new PetGesture(PetGestureKind.Hold,buddy);}
         if(pending&&now>=singleAt){pending=false;return new PetGesture(PetGestureKind.SingleTap,pendingBuddy);}
         return new PetGesture();
     }
-    public void CancelPendingTap(){pending=false;}
-    public void Cancel(){pressed=false;moved=false;held=false;pending=false;}
+    public void CancelPendingTap(){pending=false;doubleOnRelease=false;}
+    public void Cancel(){pressed=false;moved=false;held=false;CancelPendingTap();}
 }
 public sealed class QuickToolbarVisibility {
     public const double LeaveGraceSeconds=.8;

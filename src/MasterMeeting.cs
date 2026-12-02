@@ -10,9 +10,10 @@ public sealed partial class PetWindow {
         if(art.UsingCustomSkin && !art.HumanForm){Say("换回小黑的形象，就能和师父一起练习。",3,true);return;}
         StopGuestPlay();art.CancelTail();
         PlayAnimation(art.HumanForm?"waving":"idle",null);
+        bubble.Visibility=Visibility.Collapsed;
         art.BeginMasterMeeting();
         UpdateFormLayout(true);
-        if(art.HumanForm){Say("师父第一！",2,false);CueAfter("human-master",.76);}
+        if(art.HumanForm){CueAfter("human-master",.76);}
         else CueAfter("master-sleeve",2.06);
     }
 }
@@ -22,7 +23,7 @@ public sealed partial class PetArt {
     double[] mouth;
     public bool MasterActive {get{return Clock-masterAt>=0 && Clock-masterAt<5.8;}}
     bool CatCallActive {get{return !HumanForm && Clock-callAt>=0 && (Clock-callAt<1.84 || MouthActive);}}
-    internal bool Performing {get{return MasterActive || CatCallActive || MouthActive;}}
+    internal bool Performing {get{return MasterActive || CatCallActive || MouthActive || HumanGestureActive;}}
     int MouthFrame {get{return mouth==null?-1:(int)((Clock-mouthAt)*25);}}
     bool MouthActive {get{return mouth!=null && Clock>=mouthAt && MouthFrame<mouth.Length;}}
     double MouthAmount {get{return MouthActive?mouth[MouthFrame]:0;}}
@@ -30,8 +31,11 @@ public sealed partial class PetArt {
     internal bool ClearMouth(){bool playing=MouthActive;mouth=null;return playing;}
     public void BeginMasterMeeting(){masterAt=Clock;InvalidateVisual();}
     public void BeginCatCall(){callAt=Clock;InvalidateVisual();}
-    internal void CancelActing(){masterAt=callAt=double.NegativeInfinity;ClearMouth();}
-    void CopyActing(PetArt other){masterAt=other.masterAt;callAt=other.callAt;mouthAt=other.mouthAt;mouth=other.mouth;}
+    internal void CancelActing(){masterAt=callAt=double.NegativeInfinity;humanGesture=HumanGesture.None;ClearMouth();}
+    void CopyActing(PetArt other){
+        masterAt=other.masterAt;callAt=other.callAt;mouthAt=other.mouthAt;mouth=other.mouth;
+        humanGesture=other.humanGesture;humanGestureAt=other.humanGestureAt;greetingSide=other.greetingSide;
+    }
 
     void DrawCatCall(DrawingContext d,SpriteAtlas atlas) {
         Rect r=SpriteBounds();
@@ -88,9 +92,20 @@ public sealed partial class PetArt {
         double arc=Math.Sin(Math.PI*up)+Math.Sin(Math.PI*down);
         double catX=142-58*held,catY=200-123*held-24*arc;
         if(HumanForm){
-            d.PushTransform(new TranslateTransform(86,77));
-            d.PushTransform(new ScaleTransform(.61,.61));
+            double stage=arrive*(1-leave),boyScale=1-.39*stage;
+            d.PushTransform(new TranslateTransform(100+45*stage-96*boyScale,200-198*boyScale));
+            d.PushTransform(new ScaleTransform(boyScale,boyScale));
             DrawBoy(d,false);d.Pop();d.Pop();
+            double away=Ease((t-1.27)/1.04),back=Ease((t-3.27)/.95);
+            double x=82+22*away*(1-back);
+            double y=80+41*away*(1-back)-12*(Math.Sin(Math.PI*away)+Math.Sin(Math.PI*back));
+            double hovering=ActionBeat(t,2.18,.21,3.19,.28);
+            double visible=ActionBeat(t,.90,.32,4.19,.28);
+            if(visible>0){
+                d.PushOpacity(visible);
+                DrawIronPiece(d,x,y+1.3*hovering*Math.Sin(4*t),-13+31*away-25*back,.77);
+                d.Pop();
+            }
         } else {
             double squash=1-.055*Math.Sin(Math.PI*Unit((t-2.06)/.17))-.073*Math.Sin(Math.PI*Unit((t-4.37)/.20));
             d.PushTransform(new TranslateTransform(catX,catY));
@@ -153,7 +168,7 @@ public sealed partial class PetArt {
 
     static void DrawMaster(DrawingContext d,double t,double catchPose,bool greeting) {
         var poses=mentorPoses.Value;
-        double tilt=greeting?.68*Ease((t-.48)/.66)*(1-Ease((t-3)/.85)):catchPose;
+        double tilt=greeting?ActionBeat(t,.46,.77,4.28,.82):catchPose;
         int frame=(int)Math.Round(tilt*(poses.Length-1));
         double breath=.34*Math.Sin(t*2.7);
         d.DrawImage(poses[frame],new Rect(16,2+breath,85.8,197-breath));

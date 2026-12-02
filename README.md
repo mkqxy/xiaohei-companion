@@ -1,12 +1,12 @@
 # 小黑和嘿咻 · 桌面伙伴
 
-**3.10.1** · Windows 10 / 11 · 个人同人作品
+**3.11.0** · Windows 10 / 11 · 个人同人作品
 
-Windows 独立版里，鼠标移到宠物身上，向上滚一次就能抛球，向下滚一次就能让它跟着鼠标走。换成自己的宠物后也能玩。另提供可随任务状态变化的 Codex 原生小黑外观。
+把鼠标移到小黑身边，点头顶的双箭头，他就会从黑猫变成少年。轻点人形小黑，他会看过来，朝你招手。双击他，看他托起三枚金属片，悬起来时移动鼠标，金属片和他的视线会跟着指针微微偏移。
 
-柚子兔现在会先蹲低、后腿蹬地，往前跳一小段，前爪落地后再追。把鼠标移到另一侧，可以看到它落稳再转身。[观看 Windows 实机演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
+右键选「找师父练习」，看小黑和无限一起练习御金。[观看 Windows 实机演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
 
-![柚子兔和小黑在 Windows 上的实机互动](media/play-demo.gif)
+![变身、招手、御金和师徒互动的 Windows 实机演示](media/play-demo.gif)
 
 右键小黑，选「找师父练习」，无限会伸手接住它。点皇受看它扑叶、蹭蹭，点比丢可以喂果子。
 
@@ -26,7 +26,7 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 如果想让 Codex 原生浮窗显示小黑、跟随任务状态，选 `小黑-Codex原生外观.zip`。双击安装脚本后，按下面的「原生版」步骤在应用中选中小黑。
 
-`小黑桌宠-3.10.1-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
+`小黑桌宠-3.11.0-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
 ## 原生版：三步使用
 
 1. 解压 Native ZIP，双击 `Install-Native.cmd`。无需管理员权限。
@@ -41,7 +41,7 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 1. 解压 Portable ZIP 到普通文件夹，保留整份目录。
 2. 双击 `XiaoheiCompanion.exe` 或 `Start-Companion.cmd`。
-3. 把鼠标移到小黑身边，上方会出现五个图标。从左到右是变身、分身、皇受、比丢、工具。把指针停在图标上可查看名称。轻点小黑会回应，双击小跳。右键打开口袋，可以修改个性化设置或展开「全部动作」。
+3. 把鼠标移到小黑身边，上方会出现五个图标。猫形从左到右是变身、分身、皇受、比丢、工具。变成人形后，第二、三个按钮可直接御金或找师父。把指针停在图标上可查看名称。猫形双击会小跳，人形单击会招手，双击会练习御金。右键打开口袋，可以修改个性化设置或展开「全部动作」。
 
 ## 滚一下，陪它玩
 
@@ -52,7 +52,7 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 点「变身」可看到小黑的自我介绍。人形台词默认以气泡显示，导入本地原声 WAV 后会跟随录音开口。猫形应声使用随包提供的幼猫实录。[声音与互动说明](docs/sound.md)
 
-右键选「找师父练习」。猫形小黑直接跃向无限的手掌，等他低头看过来，再跳回草岸。人形小黑会朝师父挥手。[动画角色参考](https://luoxiaohei-movie.com/tv/character/)
+右键选「找师父练习」。猫形小黑直接跃向无限的手掌，等他低头看过来，再跳回草岸。人形小黑会和无限练习御金。[动画角色参考](https://luoxiaohei-movie.com/tv/character/)
 
 轻点脚边的嘿咻，它会跳上头顶，眯一会儿再下来。扑叶、蹭蹭、进食和接猫默认安静。
 

@@ -7,6 +7,7 @@ public sealed partial class PetWindow {
     public void ResetFormAfterSkinSelection() {
         ClearActionSound(); StopGuestPlay(); art.CancelActing(); art.CancelTail(); art.ClearSnack();
         Pref.HumanForm=false; art.SetHumanForm(false,false);
+        RefreshFormTools();
         UpdateFormLayout(false);
         art.InvalidateVisual(); Save(); RefreshPocket();
     }
@@ -14,8 +15,10 @@ public sealed partial class PetWindow {
         StopGuestPlay();
         gestures.CancelPendingTap();
         if (!Timer.Running) PlayAnimation("waving", null);
+        else ClearActionSound();
         Pref.HumanForm = !art.HumanForm;
         art.SetHumanForm(Pref.HumanForm, true);
+        RefreshFormTools();
         UpdateFormLayout(art.HumanForm||art.IsChangingForm);
         if(Pref.HumanForm && !Timer.Running){Say("我叫小黑，我也是妖精。",3,false);CueAfter("human-hello",.52);}
         if(art.UsingCustomSkin)
@@ -59,6 +62,7 @@ public sealed partial class PetArt {
     public void SetHumanForm(bool human, bool animate) {
         if (HumanForm != human) {
             bool previous=PaintedHuman;
+            CancelActing();
             HumanForm=human; CancelTail();
             changedAt=animate && previous!=human?Clock:Double.NegativeInfinity;
         } else if(!animate) changedAt=Double.NegativeInfinity;
@@ -112,21 +116,7 @@ public sealed partial class PetArt {
             dc.DrawImage(atlas.Frame(0,col),new Rect(0,0,192,208));
         }
         dc.Pop();dc.Pop();
-        if(changing)DrawTransformArc(dc,t);
         dc.Pop();dc.Pop();return true;
-    }
-    static void DrawTransformArc(DrawingContext dc,double progress) {
-        double alpha=Math.Sin(Math.PI*progress);
-        dc.PushOpacity(alpha*.9);
-        dc.PushTransform(new RotateTransform(-22+48*progress,96,122));
-        double y=178-108*progress;
-        var pen=P("#BAE6A3",3.8);
-        dc.DrawEllipse(null,pen,new Point(96,y),26+48*alpha,6+9*alpha);
-        for(int i=0;i<4;i++) {
-            double a=i*Math.PI/2+progress*2;
-            E(dc,96+Math.Cos(a)*(31+46*alpha),y+Math.Sin(a)*22,2.9,2.9,"#F6E4A0",null,0);
-        }
-        dc.Pop();dc.Pop();
     }
     // The default body, tail and little buddy were painted on one atlas cell.
     // Use the neutral pose during a split, crop out the tail/buddy, and restore

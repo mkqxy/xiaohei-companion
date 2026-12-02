@@ -91,6 +91,46 @@ public static class UiSmokeTests {
   }finally{SpriteAtlas.Reset();pet.Left=originalLeft;pet.Save();}
  }
  static void Gesture(PetWindow pet,PetGestureKind kind){typeof(PetWindow).GetMethod("HandleGesture",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,new object[]{new PetGesture(kind,false)});}
+ static void Pointer(PetArt art,bool down,int clicks){
+  var e=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left);
+  typeof(System.Windows.Input.MouseButtonEventArgs).GetProperty("ClickCount").GetSetMethod(true).Invoke(e,new object[]{clicks});
+  e.RoutedEvent=down?UIElement.MouseLeftButtonDownEvent:UIElement.MouseLeftButtonUpEvent;
+  art.RaiseEvent(e);
+ }
+ static void CheckHumanControls(PetWindow pet,Button[] toolbar){
+  var art=pet.Art;
+  toolbar[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Check(pet.Pref.HumanForm && (string)toolbar[1].Tag=="御金" && (string)toolbar[2].Tag=="师父","Human toolbar exposes practice and master immediately");
+  var controller=(PetGestureController)Get(pet,"gestures");
+  Pointer(art,true,1);
+  Check(controller.Pressed&&!(bool)Get(pet,"dragging"),"Taking mouse capture must keep a stationary press below the dragging threshold");
+  Pointer(art,false,1);
+  Thread.Sleep(System.Windows.Forms.SystemInformation.DoubleClickTime+65);Animate(pet);
+  Check(art.HumanGreetingActive && Get(pet,"pendingSound")==null,"A real routed single click greets silently and clears a pending introduction");
+  Pointer(art,true,1);Pointer(art,false,1);Pointer(art,true,2);
+  Check(!art.MetalPracticeActive,"Training does not start on the second press");
+  Pointer(art,false,2);
+  Check(art.MetalPracticeActive&&!art.HumanGreetingActive && Get(pet,"pendingSound")==null,"The second release replaces the wave with silent metal practice");
+  art.GazeX=2;art.GazeY=-2;Animate(pet);
+  Check(art.MetalPracticeActive&&art.GazeX<2&&art.GazeY> -2,"The live pointer continues to update both gaze coordinates during metal practice");
+  var preview=new PetArt();preview.CopyStateFrom(art);
+  Check(preview.MetalPracticeActive,"The pocket preview carries the training pose");
+  art.Clock+=PetArt.MetalDuration+.05;Check(!art.HumanGestureActive,"Metal practice finishes without another click");
+  Animate(pet);
+  var menu=(ContextMenu)typeof(PetWindow).GetMethod("BuildContext",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,null);
+  menu.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"打招呼")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+  Check(art.HumanGreetingActive,"Right-click greeting works independently of click timing");
+  toolbar[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(art.MetalPracticeActive,"Training icon starts its named action");
+  toolbar[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Gesture(pet,PetGestureKind.SingleTap);
+  Check(art.MasterActive&&!art.HumanGestureActive && (string)Get(pet,"pendingSound")=="human-master","An incidental tap preserves the active scene with Master Wuxian");
+  pet.PracticeMetal();
+  toolbar[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Check(!art.HumanForm&&!art.HumanGestureActive&&!art.MasterActive&&(string)toolbar[1].Tag=="分身"&&(string)toolbar[2].Tag=="皇受","Transform returns cleanly to the original cat toolbar and pose");
+  pet.PracticeMetal();Check(!art.HumanGestureActive,"A stale menu selection cannot start human actions on a cat");
+  Thread.Sleep(720);Animate(pet);
+  Check(pet.Height<240,"The normal cat-sized window returns after the switch animation");
+ }
  static void CheckDesktopGames(PetWindow pet,ContextMenu menu){
   var update=typeof(PetWindow).GetMethod("UpdateDesktopPlay",BindingFlags.Instance|BindingFlags.NonPublic);
   var wheelEvent=new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,120){RoutedEvent=UIElement.MouseWheelEvent};
@@ -145,6 +185,7 @@ public static class UiSmokeTests {
   var controller=(PetGestureController)Get(pet,"gestures");controller.Down(0,false,false);controller.Up(.01);pet.PlayAnimation("review",null);Check(controller.Tick(100).Kind==PetGestureKind.None,"Explicit animation calls cancel delayed single taps before they can overwrite the requested state");
   quickButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(pet.Pref.HumanForm&&Store.Load().HumanForm,"One click switches form and stores the choice");
   quickButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(!pet.Pref.HumanForm,"A second click restores the cat");
+  CheckHumanControls(pet,quickButtons);
   quickButtons[3].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();Check(pet.OwnedWindows.OfType<GuestPlayWindow>().Any(w=>w.Title.Contains("比丢")),"Bidiu arrives from the floating pet");pet.StopGuestPlay();
   pet.QuickRun();Check(pet.ActiveAnimation=="running-left"||pet.ActiveAnimation=="running-right","Run starts the actual directional animation");
   visibility.Leave(-2);Set(pet,"hovered",false);Set(pet,"animationUntil",-1.0);Set(pet,"nextExpression",-1.0);DateTime lastHuman=DateTime.UtcNow.AddMinutes(-1);Set(pet,"lastInteraction",lastHuman);pet.Pref.AutoExpressions=true;pet.Pref.Quiet=false;Animate(pet);string ambient=pet.ActiveAnimation;

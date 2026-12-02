@@ -10,7 +10,7 @@ public sealed partial class PetArt {
 
     // Coordinates follow the 800 by 1200 front-view model used for the body.
     // The gap in the bottom outline leaves the neck visible during a head turn.
-    void DrawReferenceHead(DrawingContext d, bool eating) {
+    void DrawReferenceHead(DrawingContext d, bool eating, BoyPose gesture) {
         Path(d,
             "M264,203 C279,160 331,146 395,145 C479,141 535,180 544,251 " +
             "C546,278 530,298 544,318 C552,334 544,348 526,349 " +
@@ -41,6 +41,7 @@ public sealed partial class PetArt {
         }
         double glanceX = 1.9*Math.Max(-1,Math.Min(1,GazeX));
         double glanceY = 1.4*Math.Max(-1,Math.Min(1,GazeY));
+        if(gesture.Active){glanceX=gesture.LookX;glanceY=gesture.LookY;}
         PaintReferenceEye(d,355,292,glanceX,glanceY,blink,false);
         PaintReferenceEye(d,444,292.5,glanceX,glanceY,blink,true);
 
@@ -52,7 +53,7 @@ public sealed partial class PetArt {
         } else if (eating) {
             double size=1.1+Math.Abs(Math.Sin(Clock*5));
             E(d,400,354,3.5+size,size,"#795849",null,0);
-        } else if (Animation=="waving"||Animation=="jumping") {
+        } else if (gesture.Smile || (!gesture.Active && (Animation=="waving"||Animation=="jumping"))) {
             Path(d,"M382,350 C390,355 407,355 417,350 C414,358 408,362 399,362 Q388,362 382,350 Z",
                 "#AA796A",HumanEdge,2.8);
         } else if (Animation=="failed") {
