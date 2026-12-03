@@ -64,7 +64,7 @@ foreach ($name in @('Install-Native.cmd','README.md','LICENSE','ASSET_NOTICE.md'
 [IO.File]::WriteAllLines((Join-Path $nativeStage 'QUICKSTART.txt'),@('1. Extract this whole folder.','2. Double-click Install-Native.cmd. No administrator access is needed.','3. Settings > Pets > Refresh > select Xiaohei and HeiXiu. Enter /pet to show it.','Hold and drag left/right to trigger directional running.','If the preview is correct but the desktop pet is still blue, fully Quit and reopen the app.','See docs/install.md and ASSET_NOTICE.md.'),(New-Object Text.UTF8Encoding($false)))
 Copy-AllowedFiles (Join-Path $projectRoot 'docs') (Join-Path $nativeStage 'docs') @('.md')
 $readmePreviews = @('play-demo.gif','demo.gif','01-封面.png','变身前后.png','来客动作.png')
-$releasePreviews = $readmePreviews + @('play-demo.mp4','play-cover.jpg','demo.mp4','小红书文案.txt','editor-desktop.png','editor-export-preview.png')
+$releasePreviews = $readmePreviews + @('play-demo.mp4','yuzu-demo.mp4','play-cover.jpg','demo.mp4','小红书文案.txt','editor-desktop.png','editor-export-preview.png')
 Copy-Previews $nativeStage $readmePreviews
 
 $portableName = 'Xiaohei-Portable-' + $version
