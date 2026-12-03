@@ -77,6 +77,19 @@ Copy-Item -LiteralPath $windowsZip -Destination (Join-Path $stageRoot 'Xiaohei-W
 Copy-Item -LiteralPath (Join-Path $projectRoot 'media/play-demo.mp4') -Destination (Join-Path $stageRoot 'Xiaohei-Demo.mp4')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'media/play-cover.jpg') -Destination (Join-Path $stageRoot 'Xiaohei-Cover.jpg')
 $assetNames = @('Xiaohei-Windows.zip','Xiaohei-Guide.pdf','Yuzu.petpack','Xiaohei-Demo.mp4','Xiaohei-Cover.jpg')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'media/yuzu-demo.mp4') -Destination (Join-Path $stageRoot 'Yuzu-Demo.mp4')
+$groupZip = Join-Path $stageRoot 'Xiaohei-Group.zip'
+Copy-Item -LiteralPath $windowsZip -Destination $groupZip
+Add-Type -AssemblyName System.IO.Compression
+$groupArchive = [IO.Compression.ZipFile]::Open($groupZip, [IO.Compression.ZipArchiveMode]::Update)
+try {
+    foreach ($video in @(@('Yuzu-Demo.mp4','小柚-实机演示.mp4'), @('Xiaohei-Demo.mp4','小黑和小柚-实机演示.mp4'))) {
+        $sourceVideo = Join-Path $stageRoot $video[0]
+        $entryName = $groupName + '/' + $video[1]
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($groupArchive, $sourceVideo, $entryName, [IO.Compression.CompressionLevel]::NoCompression) | Out-Null
+    }
+} finally { $groupArchive.Dispose() }
+$assetNames += @('Xiaohei-Group.zip','Yuzu-Demo.mp4')
 if ($IncludeSource) {
     Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $stageRoot 'Xiaohei-Source.zip')
     $assetNames += 'Xiaohei-Source.zip'

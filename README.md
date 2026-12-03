@@ -20,6 +20,8 @@
 
 保留的旧版可从 [3.6 原版下载页](https://github.com/mkqxy/xiaohei-companion/releases/tag/v3.6.0) 获取。
 
+群里分享可直接发 [Windows 群分享整包（ZIP）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Group.zip)，包含程序、柚子兔外观、PDF 和两段可离线观看的实机视频。[单独看小柚的实机演示](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Yuzu-Demo.mp4)
+
 给朋友转发的[下载与玩法指南（PDF）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Guide.pdf)带有固定下载按钮和二维码。
 
 Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」，再将 ZIP 全部解压到普通文件夹，双击「启动小黑.cmd」。已有的随手记和设置继续保存在原来的用户目录。
