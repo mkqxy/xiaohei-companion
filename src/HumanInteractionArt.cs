@@ -49,7 +49,7 @@ public sealed partial class PetArt {
             double bow=ActionBeat(t,4.34,.30,4.78,.43);
             pose.Active=true;pose.OpenLeft=reach>.18;
             pose.ShoulderL=37*reach+12*aim;pose.ElbowL=57*reach+19*aim;
-            pose.ShoulderR=10*reach;pose.ElbowR=15*reach;
+            pose.ShoulderR=-3*reach;pose.ElbowR=3*reach;
             pose.HeadTurn=-watch;pose.HeadTilt=-8*watch+6*bow;pose.Lean=-3*watch-5*bow;
             pose.Stance=reach*.68;pose.LookX=-7*watch;pose.LookY=-5.5*watch+6*bow;pose.Smile=true;
             return pose;
@@ -77,9 +77,9 @@ public sealed partial class PetArt {
             double brace=ActionBeat(age,.05,.42,3.32,.46);
             double lift=ActionBeat(age,.38,.69,2.88,.65);
             double settle=ActionBeat(age,1.1,.43,2.64,.44);
-            pose.OpenLeft=lift>.18;pose.OpenRight=settle>.24;
+            pose.OpenLeft=lift>.18;
             pose.ShoulderL=43*lift-3*MetalAimX*settle;pose.ElbowL=55*lift+(12-5*MetalAimY)*settle;
-            pose.ShoulderR=12*brace+17*settle;pose.ElbowR=24*brace+42*settle;
+            pose.ShoulderR=-3*brace;pose.ElbowR=3*settle;
             pose.HeadTurn=-brace;pose.HeadTilt=-4*lift;pose.Lean=-3*lift;pose.Stance=brace;
             pose.LookX=-6.5*brace+3.2*MetalAimX*settle;
             pose.LookY=4*brace-8.8*lift+3.2*MetalAimY*settle;
