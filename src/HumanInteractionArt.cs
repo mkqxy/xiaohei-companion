@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 using System.Windows.Media;
 
 namespace XiaoheiDesktop {
@@ -62,7 +63,7 @@ public sealed partial class PetArt {
             double arm=ActionBeat(age,.25,.39,1.93,.47);
             double greeting=ActionBeat(age,.58,.23,1.72,.23)*Math.Sin((age-.56)*12.5);
             pose.Smile=true;
-            double shoulder=51*arm+3*greeting,elbow=97*arm+15*greeting;
+            double shoulder=38*arm+2*greeting,elbow=118*arm+7*greeting;
             if(greetingSide<0) {
                 pose.OpenLeft=arm>.19;
                 pose.ShoulderL=shoulder;pose.ElbowL=elbow;pose.ShoulderR=3*turn;pose.ElbowR=8*turn;
@@ -87,31 +88,54 @@ public sealed partial class PetArt {
         return pose;
     }
 
-    // Chamfered iron weights turn slowly enough for the second face and pale
-    // bevel to remain distinct in a 170 px desktop character.
-    static void DrawIronPiece(DrawingContext d,double x,double y,double angle,double scale) {
+    // The ends and the middle share one continuous, rectangular metal strip.
+    // Roll changes the visible face thickness; bow changes its silhouette.
+    static void DrawStrip(DrawingContext d,double x,double y,double angle,double scale,double bow,double roll) {
         d.PushTransform(new TranslateTransform(x,y));
         d.PushTransform(new RotateTransform(angle));
         d.PushTransform(new ScaleTransform(scale,scale));
-        Path(d,"M-6,-3 L4,-4 L7,-1 L5,3 L-5,4 L-7,1 Z","#758C95","#303F48",1.1);
-        Path(d,"M-6,-3 L4,-4 L7,-1 L-4,0 Z","#D8E5DF",null,0);
-        Path(d,"M-4,0 L7,-1 L5,3 L-5,4 Z","#566D78",null,0);
+        double halfWidth=2.2+1.2*Math.Cos(roll);
+        double top=-halfWidth, bottom=halfWidth;
+        var face=new StreamGeometry();
+        using(var g=face.Open()) {
+            g.BeginFigure(new Point(-15,top),true,true);
+            g.QuadraticBezierTo(new Point(0,top+2*bow),new Point(15,top-1),true,false);
+            g.LineTo(new Point(15,bottom-1),true,false);
+            g.QuadraticBezierTo(new Point(0,bottom+2*bow),new Point(-15,bottom),true,false);
+        }
+        var fill=new LinearGradientBrush();
+        fill.StartPoint=new Point(0,.5);fill.EndPoint=new Point(1,.5);
+        double shine=.49+.26*Math.Sin(roll);
+        fill.GradientStops.Add(new GradientStop(B("#728C99").Color,0));
+        fill.GradientStops.Add(new GradientStop(B("#AFC4CB").Color,shine-.12));
+        fill.GradientStops.Add(new GradientStop(B("#F4FCFA").Color,shine));
+        fill.GradientStops.Add(new GradientStop(B("#91A9B3").Color,shine+.12));
+        fill.GradientStops.Add(new GradientStop(B("#526E7D").Color,1));
+        d.DrawGeometry(fill,P("#344958",.85),face);
+        var rim=new StreamGeometry();
+        using(var g=rim.Open()){
+            g.BeginFigure(new Point(-14,top+.45),false,false);
+            g.QuadraticBezierTo(new Point(0,top+.45+2*bow),new Point(14,top-.55),true,false);
+        }
+        d.DrawGeometry(null,P("#E5F4F5",.7),rim);
         d.Pop();d.Pop();d.Pop();
     }
+    static void DrawIronPiece(DrawingContext d,double x,double y,double angle,double scale) {
+        DrawStrip(d,x,y,angle,scale,2.6,angle*Math.PI/90);
+    }
     void DrawPracticePieces(DrawingContext d) {
-        if(!HumanGestureActive || humanGesture!=HumanGesture.Metal || MasterActive)return;
+        if(!MetalPracticeActive || MasterActive)return;
         double t=Clock-humanGestureAt;
-        for(int i=0;i<3;i++){
-            double lift=ActionBeat(t,.38+.14*i,.77,2.73+.10*i,.66);
-            double visible=ActionBeat(t,.10+.05*i,.18,3.49+.07*i,.23);
-            if(visible<=0)continue;
-            double hover=ActionBeat(t,1.08+.14*i,.25,2.61+.1*i,.30);
-            double x=28+12*i+(-1-i*2)*lift+hover*(10*MetalAimX+2*Math.Sin(t*3.1+i*1.25));
-            double y=192-(i==1?135:118+i*3)*lift+hover*(10*MetalAimY+2.1*Math.Sin(t*4.1+i*1.5));
-            d.PushOpacity(visible);
-            DrawIronPiece(d,x,y,-15+7*i+lift*(28-16*i)+hover*9*Math.Sin(t*3+i),i==1?1.03:.85);
-            d.Pop();
-        }
+        double visible=ActionBeat(t,.15,.32,3.43,.34);
+        if(visible<=0)return;
+        double lift=ActionBeat(t,.30,.78,2.92,.67);
+        double guide=ActionBeat(t,.94,.38,2.66,.42);
+        double bend=ActionBeat(t,1.1,.65,2.49,.65);
+        double x=31+4*lift+10*guide*MetalAimX;
+        double y=136-67*lift+guide*(10*MetalAimY+1.1*Math.Sin(t*3.5));
+        d.PushOpacity(visible);
+        DrawStrip(d,x,y,-20+lift*13+guide*(10*MetalAimX+8*Math.Sin(t*2)),1.05,-1+13*bend,t*2.8);
+        d.Pop();
     }
 }
 }

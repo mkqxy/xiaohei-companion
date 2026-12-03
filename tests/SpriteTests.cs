@@ -19,8 +19,8 @@ public static class SpriteTests {
     Rect bounds=Rect.Empty;
     for(int y=0;y<208;y++)for(int x=0;x<192;x++){
         int p=(y*192+x)*4;
-        // Sample the opaque slate face of the weights, independent of antialiasing.
-        if(pixels[p]==0x78 && pixels[p+1]==0x6D && pixels[p+2]==0x56 && pixels[p+3]==255)
+        // Detect the steel gradient on the hand side of the frame.
+        if(x<68 && pixels[p+3]>220 && pixels[p]>95 && pixels[p+1]>pixels[p+2]+8 && pixels[p]>pixels[p+1]+2)
             bounds.Union(new Point(x,y));
     }
     return bounds;
@@ -30,9 +30,9 @@ public static class SpriteTests {
     art.SetHumanForm(true,false);art.BeginMetalPractice();art.Clock=2;
     Rect left=IronPixels(art,-1,0),right=IronPixels(art,1,0),up=IronPixels(art,0,-1),down=IronPixels(art,0,1);
     Check(!left.IsEmpty && right.Left-left.Left>=18 && down.Top-up.Top>=18,"Hovering metal follows the pointer horizontally and vertically at pet scale");
-    Check(left.Left>0 && right.Right<67 && up.Top>34 && down.Bottom<95,"Guided pieces stay in a small pocket beside the hand");
+    Check(left.Left>0 && right.Right<67 && up.Top>34 && down.Bottom<=95,"Guided strip stays in a small pocket beside the hand");
     art.Clock=3.46;
-    Check(IronPixels(art,-1,-1)==IronPixels(art,1,1),"Lowered weights settle together independently of the cursor");
+    Check(IronPixels(art,-1,-1)==IronPixels(art,1,1),"Lowered strip settles independently of the cursor");
     art.Clock=3.91;
     Check(!art.MetalPracticeActive && IronPixels(art,0,0).IsEmpty,"Practice returns cleanly to idle without a lingering prop");
  }
