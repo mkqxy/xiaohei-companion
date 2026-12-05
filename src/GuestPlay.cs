@@ -12,6 +12,17 @@ public enum GuestKind { Heyxiu, Tabby, Bidiu }
 public sealed partial class PetWindow {
     GuestPlayWindow visitor;
 
+    void UpdateGuestAttention() {
+        art.GuestAttention = visitor != null && visitor.IsVisible && visitor.Kind != GuestKind.Heyxiu;
+        if(!art.GuestAttention)return;
+        var body=art.SpriteBounds();
+        double dx=visitor.Left+visitor.Width*.5-(Left+Width*.5);
+        // Follow the visitor's actual screen position, including at a clamped edge.
+        double dy=visitor.Top+visitor.Height*.37-(Top+body.Top+body.Height*(art.HumanForm?.21:.40));
+        art.GuestLookX=Math.Max(-1,Math.Min(1,dx/Math.Max(1,body.Width*.32)));
+        art.GuestLookY=Math.Max(-1,Math.Min(1,dy/Math.Max(1,body.Height*.65)));
+    }
+
     public void VisitTabby() { BeginVisit(GuestKind.Tabby); }
     public void VisitBidiu() { BeginVisit(GuestKind.Bidiu); }
     public void FindHeyxiu() { BeginVisit(GuestKind.Heyxiu); }
@@ -38,7 +49,7 @@ public sealed partial class PetWindow {
         var guest = new GuestPlayWindow(this, kind, pocketOnRight);
         visitor = guest;
         art.GuestIsHeyxiu=hunt;
-        guest.Closed += delegate { if (visitor == guest) {visitor = null; art.GuestIsHeyxiu=false;} };
+        guest.Closed += delegate { if (visitor == guest) {visitor = null; art.GuestIsHeyxiu=false; art.GuestAttention=false;} };
         guest.Show();
     }
 }
@@ -206,7 +217,7 @@ public sealed class GuestPlayWindow : Window {
         Rect area = pet.WorkArea();
         x = Math.Max(area.Left, Math.Min(x, area.Right - Width));
         y = Math.Max(area.Top, Math.Min(y, area.Bottom - Height));
-        art.FaceRight = facing > 0;
+        art.FaceRight = hunt ? facing > 0 : x+Width*.5<cx;
         if (Math.Abs(Left - x) > .2 || double.IsNaN(Left)) Left = x;
         if (Math.Abs(Top - y) > .2 || double.IsNaN(Top)) Top = y;
     }

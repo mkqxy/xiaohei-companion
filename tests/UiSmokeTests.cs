@@ -270,8 +270,16 @@ public static class UiSmokeTests {
   var visitor=pet.OwnedWindows.OfType<GuestPlayWindow>().Single();
   var visitorButton=Find<Button>(visitor).Single();visitor.UpdateLayout();
   Check(visitor.IsVisible&&visitorButton.ActualWidth>=100&&visitorButton.ActualHeight>=80,"Tabby arrives as a separately clickable character on the desktop");
+  Animate(pet);
+  var gaze=typeof(PetArt).GetField("GuestLookX",BindingFlags.Instance|BindingFlags.NonPublic);
+  Check(Math.Sign((double)gaze.GetValue(pet.Art))==Math.Sign(visitor.Left+visitor.Width/2-pet.Left-pet.Width/2),"Tabby draws the pet's gaze toward its real position");
   visitorButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
   Check(pet.ActiveAnimation=="jumping","A leaf toss from the tabby button elicits Xiaohei's jump");
+  pet.VisitBidiu();Pump();Animate(pet);
+  var bidiu=pet.OwnedWindows.OfType<GuestPlayWindow>().Single();
+  Check(Math.Sign((double)gaze.GetValue(pet.Art))==Math.Sign(bidiu.Left+bidiu.Width/2-pet.Left-pet.Width/2),"Bidiu uses the same position-aware gaze");
+  bidiu.Close();
+  Check(!(bool)typeof(PetArt).GetField("GuestAttention",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(pet.Art),"Closing a companion clears their gaze override immediately");
   pet.FindHeyxiu();Pump();
   var hiddenBuddy=pet.OwnedWindows.OfType<GuestPlayWindow>().Single();
   Check(!visitor.IsVisible&&hiddenBuddy.Title.Contains("嘿咻"),"A new game replaces the previous visitor");

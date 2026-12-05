@@ -10,9 +10,28 @@ public sealed partial class PetArt {
     void DrawBoy(DrawingContext d, bool split) {
         BoyPose gesture=ReadBoyPose();
         bool running=Animation=="running-left" || Animation=="running-right";
+        double direction=measuredHumanMotion?walkFacing:running?(Animation=="running-left"?-1:1):0;
+        double weight=measuredHumanMotion?walkWeight:running?1:0;
+        if(Math.Abs(direction)>.25 && !gesture.Active && !GuestAttention && !Sleeping && !split &&
+            (running || heldBall>0 || Animation=="waiting" || weight>.09)) {
+            d.PushTransform(new TranslateTransform(96,198));
+            DrawWalkingBoy(d,direction,measuredHumanMotion?walkDistance/WalkCycle:AnimationElapsed*1.65,weight);
+            d.Pop();
+            return;
+        }
+        DrawBoyFront(d,split,gesture);
+    }
+
+    void DrawBoyFront(DrawingContext d,bool split,BoyPose gesture) {
+        if(GuestAttention && !Sleeping && !gesture.Active) {
+            gesture.HeadTurn=GuestLookX;
+            gesture.HeadTilt=4*GuestLookX+2*GuestLookY;
+            gesture.LookX=9*GuestLookX;
+            gesture.LookY=7*GuestLookY;
+            gesture.Smile=true;gesture.FaceYaw=GuestLookX;
+        }
         bool wave=Animation=="waving" && !Sleeping;
         bool thinking=(Animation=="review" || Animation=="running") && !Sleeping;
-        double stride=running?Math.Sin(AnimationElapsed*12):0;
         double leap=Animation=="jumping"?Math.Sin(Math.PI*Unit(AnimationElapsed/.78)):0;
         double snackAge=Clock-snackSince;
         bool eating=!Sleeping && snackAge>=0 && snackAge<4;
@@ -22,24 +41,22 @@ public sealed partial class PetArt {
 
         // The reference pose is constructed in a single coordinate space. The
         // crown is at y=96, the collar at 405 and the soles at 1104.
-        d.PushTransform(new TranslateTransform(96,198-leap*17-Math.Abs(stride)*2));
-        if(running && Animation=="running-left") d.PushTransform(new ScaleTransform(-1,1));
+        d.PushTransform(new TranslateTransform(96,198-leap*17));
         d.PushTransform(new ScaleTransform(.19,.19));
         d.PushTransform(new TranslateTransform(-400,-1104+(Sleeping?275:0)));
         if(Sleeping) DrawCrossedLegs(d);
-        else if(running || leap>.001) {
-            DrawMovingLeg(d,false,-stride,leap);
-            DrawMovingLeg(d,true,stride,leap);
+        else if(leap>.001) {
+            DrawJumpLeg(d,false,leap);
+            DrawJumpLeg(d,true,leap);
         } else DrawStandingLegs(d);
 
         double breath=Math.Sin(Clock*2.2);
         d.PushTransform(new TranslateTransform(-2*gesture.Stance,3*gesture.Stance));
         d.PushTransform(new ScaleTransform(1,1+.0045*breath,397,710));
-        // A small forward lean helps the running legs read at desktop size.
-        double lean=gesture.Active?gesture.Lean:running?4.3:0;
+        double lean=gesture.Active?gesture.Lean:0;
         d.PushTransform(new RotateTransform(lean,398,706));
-        double frontShoulder=running?stride*23:0, backShoulder=running?-stride*22:0;
-        double frontElbow=running?25+stride*12:0, backElbow=running?20-stride*11:0;
+        double frontShoulder=0, backShoulder=0;
+        double frontElbow=0, backElbow=0;
         if(wave){frontShoulder=57;frontElbow=86+Math.Sin(AnimationElapsed*9)*10;backShoulder=2;}
         if(leap>.001){frontShoulder=37*leap;backShoulder=-39*leap;frontElbow=35*leap;backElbow=-25*leap;}
         if(Sleeping){frontShoulder=-13;frontElbow=-34;backShoulder=10;backElbow=21;}
@@ -48,7 +65,7 @@ public sealed partial class PetArt {
             frontShoulder=gesture.ShoulderL;frontElbow=gesture.ElbowL;
             backShoulder=gesture.ShoulderR;backElbow=gesture.ElbowR;
         }
-        if(gesture.Active || wave || (!running && leap<=.001 && !thinking && !eating && !Sleeping)) {
+        if(gesture.Active || wave || (leap<=.001 && !thinking && !eating && !Sleeping)) {
             DrawGestureSleeve(d,false,-backShoulder,-backElbow,gesture.OpenRight,false);
             DrawGestureSleeve(d,true,frontShoulder,frontElbow,gesture.OpenLeft || (!gesture.Active && wave),MetalPracticeActive || MasterActive);
             DrawTee(d);
@@ -60,7 +77,7 @@ public sealed partial class PetArt {
         }
 
         double tilt=Sleeping?6:thinking?3:eating?2*Math.Sin(snackAge*6):wave?-3:Animation=="waiting"?3:0;
-        if(gesture.Active)tilt=gesture.HeadTilt;
+        if(gesture.Active || GuestAttention)tilt=gesture.HeadTilt;
         d.PushTransform(new TranslateTransform(9*gesture.HeadTurn,0));
         d.PushTransform(new RotateTransform(tilt+breath*.26,400,392));
         d.PushTransform(new ScaleTransform(1-.065*Math.Abs(gesture.HeadTurn),1,400,392));
@@ -68,7 +85,6 @@ public sealed partial class PetArt {
         d.Pop();d.Pop();d.Pop();
         d.Pop();d.Pop();d.Pop();
         d.Pop();d.Pop();
-        if(running && Animation=="running-left")d.Pop();
         d.Pop();
         if(split) DrawClones(d,first,second,true);
         DrawPracticePieces(d);
@@ -133,10 +149,10 @@ public sealed partial class PetArt {
         Path(d,"M370,724 Q364,748 376,796 L387,833 M393,776 Q389,835 392,881 L393,952 M393,961 Q393,969 390,975 M289,980 Q307,971 359,995 M425,996 Q463,973 497,979",null,"#272624",3.7);
     }
 
-    static void DrawMovingLeg(DrawingContext d,bool left,double stride,double leap) {
+    static void DrawJumpLeg(DrawingContext d,bool left,double leap) {
         double hip=left?344:443;
-        d.PushTransform(new RotateTransform((left?1:-1)*1.5-stride*31+leap*(left?15:-15),hip,704));
-        double bend=.32*Math.Max(0,-stride)+.14*leap;
+        d.PushTransform(new RotateTransform((left?1:-1)*1.5+leap*(left?15:-15),hip,704));
+        double bend=.14*leap;
         d.PushTransform(new ScaleTransform(1,1-bend,hip,704));
         DrawShoe(d,left);
         if(!left)d.PushTransform(new ScaleTransform(-1,1,392,0));

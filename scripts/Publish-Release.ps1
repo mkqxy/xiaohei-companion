@@ -90,6 +90,11 @@ try {
     }
 } finally { $groupArchive.Dispose() }
 $assetNames += @('Xiaohei-Group.zip','Yuzu-Demo.mp4')
+$movementDemo = Join-Path $projectRoot 'media/guest-and-walk.mp4'
+if (Test-Path -LiteralPath $movementDemo -PathType Leaf) {
+    Copy-Item -LiteralPath $movementDemo -Destination (Join-Path $stageRoot 'Xiaohei-Interactions.mp4')
+    $assetNames += 'Xiaohei-Interactions.mp4'
+}
 if ($IncludeSource) {
     Copy-Item -LiteralPath $sourceZip -Destination (Join-Path $stageRoot 'Xiaohei-Source.zip')
     $assetNames += 'Xiaohei-Source.zip'

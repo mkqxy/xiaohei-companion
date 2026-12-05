@@ -30,7 +30,7 @@ public sealed partial class PetArt {
 
     struct BoyPose {
         public bool Active,OpenLeft,OpenRight,Smile;
-        public double ShoulderL,ElbowL,ShoulderR,ElbowR,HeadTurn,HeadTilt,Lean,Stance,LookX,LookY;
+        public double ShoulderL,ElbowL,ShoulderR,ElbowR,HeadTurn,HeadTilt,Lean,Stance,LookX,LookY,FaceYaw;
     }
     static double ActionBeat(double time,double from,double attack,double end,double release) {
         return Ease((time-from)/attack)*(1-Ease((time-end)/release));

@@ -41,12 +41,17 @@ public sealed partial class PetArt : FrameworkElement {
  public void ClearSnack() { snackSince = Double.NegativeInfinity; }
  internal int HopColumn=-1;
  internal double HopLift;
- public void CopyStateFrom(PetArt source){HopColumn=source.HopColumn;HopLift=source.HopLift;Animation=source.Animation;AnimationElapsed=source.AnimationElapsed;AnimationSpeed=source.AnimationSpeed;GazeX=source.GazeX;GazeY=source.GazeY;TrackGaze=source.TrackGaze;UseSprite=source.UseSprite;Clock=source.Clock;Blink=source.Blink;Expression=source.Expression;ExpressionAge=source.ExpressionAge;Sleeping=source.Sleeping;snackSince=source.snackSince;CopyFormFrom(source);InvalidateVisual();}
+ internal bool GuestAttention;
+ internal double GuestLookX,GuestLookY;
+ public void CopyStateFrom(PetArt source){HopColumn=source.HopColumn;HopLift=source.HopLift;GuestAttention=source.GuestAttention;GuestLookX=source.GuestLookX;GuestLookY=source.GuestLookY;CopyHumanMotion(source);Animation=source.Animation;AnimationElapsed=source.AnimationElapsed;AnimationSpeed=source.AnimationSpeed;GazeX=source.GazeX;GazeY=source.GazeY;TrackGaze=source.TrackGaze;UseSprite=source.UseSprite;Clock=source.Clock;Blink=source.Blink;Expression=source.Expression;ExpressionAge=source.ExpressionAge;Sleeping=source.Sleeping;snackSince=source.snackSince;CopyFormFrom(source);InvalidateVisual();}
  void DrawSprite(DrawingContext d, SpriteAtlas atlas) {
     int row = SpriteTimeline.Row(Animation);
     if (row < 0) row = 0;
     int col = SpriteTimeline.FrameAt(SpriteTimeline.States[row], AnimationElapsed, AnimationSpeed);
     int look = TrackGaze && row == 0 ? SpriteTimeline.LookIndex(GazeX, GazeY) : -1;
+    bool watchGuest=GuestAttention && !atlas.IsCustomSkin && !Sleeping;
+    bool guestJump=watchGuest && Animation=="jumping";
+    if(watchGuest)look=SpriteTimeline.LookIndex(GuestLookX,GuestLookY);
     if (look >= 0) { row = 9 + look / 8; col = look % 8; }
     Rect r = SpriteBounds();
     if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) return;
@@ -56,7 +61,8 @@ public sealed partial class PetArt : FrameworkElement {
     }
     double snackAge = Clock - snackSince;
     bool hasSnack = !Sleeping && snackAge >= 0 && snackAge < 4;
-    if (!Sleeping && !hasSnack) { d.DrawImage(atlas.Frame(row,col),r); return; }
+    if(guestJump)r.Offset(0,-r.Height*.064*Math.Sin(Math.PI*Unit(AnimationElapsed/.72)));
+    if (!Sleeping && (watchGuest || !hasSnack)) { d.DrawImage(atlas.Frame(row,col),r); return; }
     d.PushTransform(new TranslateTransform(r.X,r.Y));
     d.PushTransform(new ScaleTransform(r.Width/192,r.Height/208));
     if (Sleeping) {

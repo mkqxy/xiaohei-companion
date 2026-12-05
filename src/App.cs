@@ -286,6 +286,8 @@ public sealed partial class PetWindow : Window {
             Point local=PointFromScreen(new Point(pos.X,pos.Y));double gx=Math.Max(-1,Math.Min(1,(local.X/Width-.5)*1.5)),gy=Math.Max(-1,Math.Min(1,(local.Y/Height-.48)*1.5));
             art.GazeX+=(gx-art.GazeX)*.13;art.GazeY+=(gy-art.GazeY)*.13;
         }
+        UpdateGuestAttention();
+        double motionLeft=Left;
         bool explicitMove=!pressing&&t<animationUntil&&(requestedAnimation=="running-right"||requestedAnimation=="running-left");
         bool canRoam=desktopGame==DesktopGame.None && Pref.Roaming && t>=animationUntil && !art.HeadNapActive && !art.Performing && !Companion.Sleeping && !Timer.Running &&
             !hovered && !pressing && visitor==null && !art.TailActive && !art.IsChangingForm && (pocket==null || !pocket.IsVisible);
@@ -312,6 +314,7 @@ public sealed partial class PetWindow : Window {
         if(dragging)next="waiting";
         string gamePose=UpdateDesktopPlay(t,dt);
         if(gamePose!=null)next=gamePose;
+        art.UpdateHumanMotion(Left-motionLeft,dt,dragging,gamePose!=null,HumanGameDirection,HumanCarryingBall);
         if(next!=ActiveAnimation){ActiveAnimation=next;stateStarted=t;}
         art.Walking=explicitMove||walk||dragging||gamePose=="running-left"||gamePose=="running-right";art.Animation=ActiveAnimation;art.AnimationElapsed=t-stateStarted;art.AnimationSpeed=Profile.animationSpeed*(Companion.Sleeping?.5:1);art.TrackGaze=ActiveAnimation=="idle"&&hovered&&!pressing&&!Companion.Sleeping;art.InvalidateVisual();
         if(pocket!=null)pocket.RefreshAnimation(art);
@@ -444,7 +447,7 @@ public sealed partial class PocketWindow:Window {
         display.Children.Add(UI.Text("嘿咻和小黑在同一张动画中，一起陪着你。",12,UI.Muted));display.Children.Add(UI.Check("偶尔自己做个小动作",pet.Pref.AutoExpressions,delegate(bool b){pet.Pref.AutoExpressions=b;pet.Profile.autoExpressions=b;pet.Save();}));
         display.Children.Add(UI.Check("贴住任务栏上沿",pet.Pref.DockToTaskbar,pet.SetDocked));display.Children.Add(pet.SizeChooser());page.Children.Add(UI.Card(display));
         var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n小黑无需联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
-        var about=UI.Text("小黑桌面伙伴 3.11.2\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
+        var about=UI.Text("小黑桌面伙伴 3.11.3\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
     }
     public void RefreshLive(){
         if(roamingControl!=null && roamingControl.IsChecked!=pet.Pref.Roaming)roamingControl.IsChecked=pet.Pref.Roaming;

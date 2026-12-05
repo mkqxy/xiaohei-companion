@@ -24,8 +24,14 @@ public sealed partial class PetArt {
         Path(d,"M289,324 Q278,348 281,371 M303,361 Q298,378 306,385 M495,363 Q502,379 494,382 M510,352 Q510,364 508,372",
             null,"#242523",2.0);
 
+        double yaw=gesture.FaceYaw;
+        d.PushTransform(new TranslateTransform(yaw*21,0));
+        d.PushTransform(new ScaleTransform(1-.24*Math.Abs(yaw),1,400,290));
         PaintReferenceEar(d,false);
         PaintReferenceEar(d,true);
+        d.Pop();
+        // Shift the facial plane over the hair silhouette. The far eye foreshortens.
+        d.PushTransform(new ScaleTransform(1-.22*Math.Abs(yaw),1,400,387));
         const string faceContour = "M395,381 C361,379 332,369 317,351 C310,343 310,334 311,317 " +
             "L313,284 C314,244 334,219 365,208 Q408,180 465,212 " +
             "C482,229 484,259 486,283 L488,322 C489,339 484,351 473,360 " +
@@ -41,9 +47,13 @@ public sealed partial class PetArt {
         }
         double glanceX = 1.9*Math.Max(-1,Math.Min(1,GazeX));
         double glanceY = 1.4*Math.Max(-1,Math.Min(1,GazeY));
-        if(gesture.Active){glanceX=gesture.LookX;glanceY=gesture.LookY;}
-        PaintReferenceEye(d,355,292,glanceX,glanceY,blink,false);
-        PaintReferenceEye(d,444,292.5,glanceX,glanceY,blink,true);
+        if(gesture.Active || GuestAttention){glanceX=gesture.LookX;glanceY=gesture.LookY;}
+        d.PushTransform(new ScaleTransform(1+Math.Min(0,yaw)*.54,1,355,292));
+        PaintReferenceEye(d,355+9*yaw,292,glanceX,glanceY,blink,false);
+        d.Pop();
+        d.PushTransform(new ScaleTransform(1-Math.Max(0,yaw)*.54,1,444,292));
+        PaintReferenceEye(d,444+4*yaw,292.5,glanceX,glanceY,blink,true);
+        d.Pop();
 
         Path(d,"M397,310 Q395,314 396,320",null,"#392D24",2.9);
         if (MouthActive) {
@@ -62,6 +72,7 @@ public sealed partial class PetArt {
             Path(d,"M383,351 Q400,362 416,351",null,HumanEdge,3.2);
         }
 
+        d.Pop();
         // A low fringe, with one lock hanging on each side of the face.
         Path(d,
             "M281,153 C277,140 281,119 292,114 C304,108 308,121 320,123 " +
@@ -86,6 +97,7 @@ public sealed partial class PetArt {
             null,"#212522",2.9);
         Path(d,"M367,249 C358,250 353,245 355,239 C358,232 368,233 375,240 Q380,247 374,248 " +
             "M442,231 C435,228 428,231 424,237 Q419,248 427,249 Q437,249 441,240",null,"#232724",3.2);
+        d.Pop();
     }
     void PaintReferenceEar(DrawingContext d,bool right) {
         d.PushTransform(new ScaleTransform(right?-1:1,1,400,220));

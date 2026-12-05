@@ -13,6 +13,7 @@ public sealed partial class PetWindow {
     double gameStarted, throwOrigin, throwTarget, outboundDuration;
     double lastToyWheel = Double.NegativeInfinity;
     int throwSide;
+    double HumanGameDirection,HumanCarryingBall;
 
     void PlayWithWheel(object sender, MouseWheelEventArgs e) {
         if (Keyboard.Modifiers != ModifierKeys.None || e.Delta == 0) return;
@@ -70,6 +71,7 @@ public sealed partial class PetWindow {
     static double Confine(double x, double min, double max) { return Math.Max(min, Math.Min(max, x)); }
 
     string UpdateDesktopPlay(double now, double dt) {
+        HumanGameDirection=0;HumanCarryingBall=0;
         if (desktopGame == DesktopGame.None) return null;
         if (pressing || !IsVisible || Companion.Sleeping || Timer.Running) { CancelDesktopPlay(); return null; }
         double age = now - gameStarted;
@@ -89,13 +91,15 @@ public sealed partial class PetWindow {
             double gap=Math.Max(0,Math.Abs(dx)-Math.Max(20,art.SpriteBounds().Width*.34));
             return BoundToward(now,Left+Math.Sign(dx)*gap,area,BoundDuration);
         }
+        if(Math.Abs(dx)>5)HumanGameDirection=Math.Sign(dx);
         return FollowStep(dx, dt, area);
     }
 
     string FollowStep(double dx, double dt, Rect area) {
         double gap = Math.Abs(dx) - Math.Max(14, art.SpriteBounds().Width * .30);
         if (gap <= .5) return "waiting";
-        double step = Math.Sign(dx) * Math.Min(gap, dt * Math.Min(255, 60 + gap * 1.7));
+        double speed = art.HumanForm ? Math.Min(182, Math.Sqrt(1450*gap)) : Math.Min(255,60+gap*1.7);
+        double step = Math.Sign(dx) * Math.Min(gap,dt*speed);
         double target = Confine(Left + step, area.Left, area.Right - Width);
         if (Math.Abs(target - Left) < .05) return "waiting";
         Left = target;
@@ -105,6 +109,7 @@ public sealed partial class PetWindow {
     string UpdateFetch(double age, Rect area) {
         double catchTime = .30 + outboundDuration, returnTime = catchTime + .40;
         double homeTime = returnTime + outboundDuration;
+        HumanGameDirection=age < catchTime+.16 ? throwSide : -throwSide;
         if (age >= homeTime + .82) {
             Left = Confine(throwOrigin, area.Left, area.Right - Width);
             CancelDesktopPlay();
@@ -133,6 +138,7 @@ public sealed partial class PetWindow {
             pose = age < .30 ? "review" : age < catchTime ? (throwSide < 0 ? "running-left" : "running-right") : "waiting";
             // Lift the ball and bring it to the other side as the pet turns.
             if (age >= catchTime) {
+                HumanCarryingBall=SmoothPlay((age-catchTime)/.38);
                 double turn = SmoothPlay((age - catchTime) / .40);
                 ballX = Left + centerOffset + throwSide * contact * (1 - 2 * turn);
                 lift = bounds.Height * .30 * turn;
@@ -141,6 +147,7 @@ public sealed partial class PetWindow {
             int facing = -throwSide;
             PlaceFetchLeg(throwTarget,throwOrigin,age-returnTime,area);
             double drop = SmoothPlay((age - homeTime) / .28);
+            HumanCarryingBall=1-drop;
             ballX = Left + centerOffset + facing * (contact + 8 * drop);
             lift = bounds.Height * .30 * (1 - drop);
             if (age < homeTime) lift += UsesRabbitGait ? art.HopLift*bounds.Height : 2.5*Math.Abs(Math.Sin((age-returnTime)*11));
