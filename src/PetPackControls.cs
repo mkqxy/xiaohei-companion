@@ -81,7 +81,7 @@ public sealed partial class PocketWindow {
             catch(Exception error){MessageBox.Show(this,error.Message,"分享包没有保存");}
         },false);
         button("复制下载地址",delegate{
-            try {Clipboard.SetText(DownloadUrl);status.Text="已复制最新版 Windows 程序下载地址。可以和分享包一起发送。";}
+            try {Clipboard.SetText(DownloadUrl);status.Text="已复制 GitHub 公开版下载地址。分享当前版本请直接发送同一版的 ZIP。";}
             catch(Exception error){MessageBox.Show(this,error.Message,"下载地址未复制");}
         },false);
         card.Children.Add(grid);card.Children.Add(status);

@@ -16,7 +16,7 @@ $testRoot = Join-Path $PSScriptRoot ('build\tests\' + [Guid]::NewGuid().ToString
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 $previousData = $env:XIAOHEI_DATA_DIR
 try {
-    foreach ($name in @('ModelTests','ClockTests','SpriteTests','PetPackTests','LocationFocusTests','AudioTests','UiSmokeTests')) {
+    foreach ($name in @('ModelTests','ClockTests','SpriteTests','PetPackTests','LocationFocusTests','AudioTests','TranslationTests','UiSmokeTests')) {
         $source = Join-Path $PSScriptRoot ('tests\' + $name + '.cs')
         if (!(Test-Path -LiteralPath $source)) { throw ('Required test is missing: ' + $name) }
         $testExe = Join-Path $appRoot ($name + '.exe')

@@ -1,12 +1,22 @@
 # 小黑和嘿咻 · 桌面伙伴
 
-**3.11.3** · Windows 10 / 11 · 个人同人作品
+**3.13.0** · Windows 10 / 11 · 个人同人作品
+
+按住小黑左右拖动，猫形和人形都会朝拖动的方向跑，换成随包的「柚子兔」还会一蹦一跳。停住或上下拖动时，桌宠会轻晃，松手就落地。
+
+直接双击 Windows 单文件 EXE 就能启动。收到 ZIP 的朋友先全部解压，再打开其中的 `XiaoheiCompanion.exe`。使用旧版时请先右键退出。
+
+**随手翻译**　右键桌宠选第一项，也可以点口袋右上角的「翻译」。默认开启「自动翻译」。输入或粘贴后停笔 0.7 秒，原文就会发到 [MyMemory](https://mymemory.translated.net/doc/spec.php) 翻译。取消勾选后，点「翻译」或按 Ctrl + Enter 才会发送。设置会保存在本机。点「复制」即可取走译文。有其他匹配的短句可以点「换个译法」。在口袋「设置」可开启 Ctrl + Alt + T 全局快捷键。
+
+原文语言选「自动」时，小黑在本机按文字特征判断中、英、日、韩、俄语。法语、德语和西班牙语可手动选。服务有[用量限制](https://mymemory.translated.net/doc/usagelimits.php)。每次最多 1000 个字符，最多 10 个短段。请勿输入或粘贴敏感信息。小黑不监听剪贴板，也不记录翻译历史。
 
 把鼠标移到小黑身边，点头顶的双箭头，他就会从黑猫变成少年。轻点人形小黑，他会看过来，朝你招手。双击他，看他托起一条能弯曲、翻面的金属薄片，悬起来时移动鼠标，金属片和他的视线会跟着指针微微偏移。
 
-右键选「找师父练习」，看小黑和无限一起练习御金。[观看 Windows 实机演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
+[观看小黑和小柚的功能演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
 
-![变身、招手、御金和师徒互动的 Windows 实机演示](media/play-demo.gif)
+视频由 3.13.0 的 WPF 界面和角色动作渲染剪辑而成，鼠标指针按演示步骤编排。
+
+![小黑和小柚的 Windows 桌宠功能演示](media/play-demo.gif)
 
 右键小黑，选「找师父练习」，无限会伸手接住它。点皇受看它扑叶、蹭蹭，点比丢可以喂果子。
 
@@ -16,11 +26,11 @@
 
 ## 下载与更新
 
-**[下载 Windows 桌面版](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Windows.zip)** · [下载 Codex 原生外观](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Codex-Pet.zip) · [版本说明和源码](https://github.com/mkqxy/xiaohei-companion/releases/latest)
+**[GitHub 下载 Windows 最新版](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Windows.zip)** · [夸克网盘固定文件夹](https://pan.quark.cn/s/f318f66f8082) · [下载 Codex 原生外观](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Codex-Pet.zip) · [版本说明和源码](https://github.com/mkqxy/xiaohei-companion/releases/latest)
 
 保留的旧版可从 [3.6 原版下载页](https://github.com/mkqxy/xiaohei-companion/releases/tag/v3.6.0) 获取。
 
-群里分享可直接发 [Windows 群分享整包（ZIP）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Group.zip)，包含程序、柚子兔外观、PDF 和两段可离线观看的实机视频。[单独看小柚的实机演示](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Yuzu-Demo.mp4)
+群里分享可直接发 [Windows 群分享整包（ZIP）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Group.zip)，包含程序、柚子兔外观、PDF 和新版功能演示和小柚实机视频。[单独看小柚的实机演示](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Yuzu-Demo.mp4)
 
 给朋友转发的[下载与玩法指南（PDF）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Guide.pdf)带有固定下载按钮和二维码。
 
@@ -28,7 +38,7 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 如果想让 Codex 原生浮窗显示小黑、跟随任务状态，选 `小黑-Codex原生外观.zip`。双击安装脚本后，按下面的「原生版」步骤在应用中选中小黑。
 
-`小黑桌宠-3.11.3-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
+`小黑桌宠-3.13.0-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
 ## 原生版：三步使用
 
 1. 解压 Native ZIP，双击 `Install-Native.cmd`。无需管理员权限。
@@ -60,16 +70,16 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 右键小黑，选「在桌面散步」，移开鼠标就能看它走走停停。再选「停下散步」就会留在当前位置。也可以从口袋的「陪伴」页勾选「让小黑在附近散步」。拎起来会轻晃，放下时有落地缓冲。
 
-点「变身」，小黑会从任务栏边的坐姿变成高一截的绿眼睛少年。两种形态共用一个大小设置。以 36% 为例，猫形待机时高约 104 个逻辑像素，人形站立时高约 159 个。切回猫形就坐回原来那一行。
+点「变身」，小黑会从任务栏边的坐姿变成高一截的黑眼睛少年。两种形态共用一个大小设置。以 36% 为例，猫形待机时高约 104 个逻辑像素，人形站立时高约 159 个。切回猫形就坐回原来那一行。
 
 - 点「变身」切换猫形和人形，重开程序会记住上次的选择。点「分身」，尾巴贴地回钩，三个嘿咻从尾尖依次弹落，和右脚边的伙伴聚成四只。再点可提前召回。
 - 拖近底部任务栏，松手后小黑会贴住任务栏上沿；向上拖开即可自由摆放。右键调节「桌宠大小」（28%–100%），鼠标放在小黑身上时也可以按 Ctrl 滚动滚轮。
-- 点「皇受」叫小皇来串门。再点按钮或点它，看它扑叶、蹭小黑。「比丢」会吞食、鼓肚、变色。右键菜单里的「嘿咻捉迷藏」可以直接开一局。
+- 点「皇受」叫小皇来串门。再点按钮或点它，看它扑叶、蹭小黑。「比丢」会吞食、鼓肚、变色。右键菜单「更多互动」里的「嘿咻捉迷藏」可以直接开一局。
 - 点「工具」输入 1–180 分钟，开始或继续专注时口袋自动收起。点头顶的倒计时可以再次打开工具，暂停或结束本轮。
 - 天气工具会尝试从 Windows 获取已许可的位置，用大致坐标向 Open-Meteo 查询当地天气。也可以输入城市查询。网络和系统位置服务的状态会显示在工具内。[天气数据](https://open-meteo.com/en/docs)
 - 小黑猫形和人形、尾巴分身及伙伴设定参考[动画官方角色页](https://luoxiaohei-movie.com/tv/character/)、[第三话《嘿》](https://www.bilibili.com/bangumi/play/ep32372)、[第四话《飘》](https://www.bilibili.com/bangumi/play/ep32371)及[正片第七话《比丢》](https://www.bilibili.com/bangumi/play/ep32368)。按钮和桌面小游戏为同人实现。
 
-角色互动、专注、随手记和配置编辑均可离线使用。查看新天气需要联网。Windows 桌面版可独立使用，无需安装 Codex 或另行配置 API 密钥。
+角色互动、专注、随手记和配置编辑均可离线使用。查天气和翻译需要联网。Windows 桌面版可独立使用，无需安装 Codex 或另行配置 API 密钥。
 
 ## 把自己的宠物送给朋友
 

@@ -51,7 +51,10 @@ public sealed partial class PetWindow {
         double distance = Math.Min(Math.Max(0, Math.Max(roomRight, roomLeft)), Math.Min(310, area.Width * .26));
         throwTarget = throwOrigin + throwSide * distance;
         fetchHops = UsesRabbitGait ? Math.Max(1,(int)Math.Ceiling(distance/BoundLength)) : 0;
-        outboundDuration = fetchHops>0 ? fetchHops*BoundDuration : Math.Max(.90, distance / 177);
+        // SmoothPlay peaks at 1.5 times the average. Keep small bodies within
+        // the same cadence limit as following the pointer at full speed.
+        double average=art.HumanForm?Math.Min(177,Math.Max(1,art.SpriteBounds().Height*.63)):177;
+        outboundDuration = fetchHops>0 ? fetchHops*BoundDuration : Math.Max(.90, distance / average);
         toy = new ToyBallWindow(this, Math.Max(17, Math.Min(35, art.SpriteBounds().Height * .18)));
         UpdateFetch(0, area);
         toy.Show();
@@ -98,7 +101,7 @@ public sealed partial class PetWindow {
     string FollowStep(double dx, double dt, Rect area) {
         double gap = Math.Abs(dx) - Math.Max(14, art.SpriteBounds().Width * .30);
         if (gap <= .5) return "waiting";
-        double speed = art.HumanForm ? Math.Min(182, Math.Sqrt(1450*gap)) : Math.Min(255,60+gap*1.7);
+        double speed = art.HumanForm ? Math.Min(Math.Min(182,art.SpriteBounds().Height*.95), Math.Sqrt(1450*gap)) : Math.Min(255,60+gap*1.7);
         double step = Math.Sign(dx) * Math.Min(gap,dt*speed);
         double target = Confine(Left + step, area.Left, area.Right - Width);
         if (Math.Abs(target - Left) < .05) return "waiting";
@@ -118,6 +121,13 @@ public sealed partial class PetWindow {
         var bounds = art.SpriteBounds();
         double contact = Math.Min(bounds.Width * .26, 40), ground = PawBaseline - Math.Max(5, bounds.Height * .045) - toy.Height / 2;
         double centerOffset = Width / 2, ballX, lift;
+        // Match the near wrist of the carrying pose. The toy has a separate
+        // window and its diameter is clamped independently of the pet's scale.
+        double carryLift=bounds.Height*.30;
+        if(art.HumanForm) {
+            contact=bounds.Height*.141+toy.Width*.268;
+            carryLift=ground-PawBaseline+bounds.Height*.462+toy.Height*.24;
+        }
         string pose;
         if (age < returnTime) {
             double launch = UnitPlay(age / .92);
@@ -141,7 +151,7 @@ public sealed partial class PetWindow {
                 HumanCarryingBall=SmoothPlay((age-catchTime)/.38);
                 double turn = SmoothPlay((age - catchTime) / .40);
                 ballX = Left + centerOffset + throwSide * contact * (1 - 2 * turn);
-                lift = bounds.Height * .30 * turn;
+                lift = carryLift * turn;
             }
         } else {
             int facing = -throwSide;
@@ -149,8 +159,8 @@ public sealed partial class PetWindow {
             double drop = SmoothPlay((age - homeTime) / .28);
             HumanCarryingBall=1-drop;
             ballX = Left + centerOffset + facing * (contact + 8 * drop);
-            lift = bounds.Height * .30 * (1 - drop);
-            if (age < homeTime) lift += UsesRabbitGait ? art.HopLift*bounds.Height : 2.5*Math.Abs(Math.Sin((age-returnTime)*11));
+            lift = carryLift * (1 - drop);
+            if (age < homeTime && !art.HumanForm) lift += UsesRabbitGait ? art.HopLift*bounds.Height : 2.5*Math.Abs(Math.Sin((age-returnTime)*11));
             pose = age < homeTime ? (facing < 0 ? "running-left" : "running-right") : "waving";
         }
         toy.Place(Confine(ballX - toy.Width / 2, area.Left, area.Right - toy.Width),

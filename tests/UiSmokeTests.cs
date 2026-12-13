@@ -21,6 +21,64 @@ public static class UiSmokeTests {
   return result;
  }
  static void Animate(PetWindow pet){typeof(PetWindow).GetMethod("Animate",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,new object[]{null,EventArgs.Empty});}
+ static void CheckDragStride(PetWindow pet) {
+  const BindingFlags fields=BindingFlags.Instance|BindingFlags.NonPublic;
+  var begin=typeof(PetWindow).GetMethod("BeginPetDrag",fields);
+  var move=typeof(PetWindow).GetMethod("MovePetDrag",fields);
+  var end=typeof(PetWindow).GetMethod("EndPetDrag",fields);
+  var frame=typeof(PetWindow).GetMethod("AnimateAt",fields);
+  var gestures=(PetGestureController)Get(pet,"gestures");
+  var art=pet.Art;
+  var yaw=typeof(PetArt).GetField("headYaw",fields);
+  var phase=typeof(PetArt).GetField("walkPhase",fields);
+  var hop=typeof(PetArt).GetField("HopLift",fields);
+  var transforms=((TransformGroup)art.RenderTransform).Children;
+  bool rabbit=!art.HumanForm&&SpriteAtlas.Current.BoundsInHops;
+  string form=art.HumanForm?"human":rabbit?"rabbit":"cat";
+  double left=pet.Left,top=pet.Top,start=(double)Get(pet,"lastFrame"),now=start;
+  const double dpi=1.5;
+  var origin=new Point(-1330,100);
+  Action<double,double> drag=(x,y)=>{
+   move.Invoke(pet,new object[]{origin+new Vector(x*dpi,y*dpi),dpi});
+   frame.Invoke(pet,new object[]{now+=.04});
+  };
+  try {
+   gestures.Down(now,false,false,art.HumanForm);
+   begin.Invoke(pet,new object[]{origin});
+   drag(4,0);
+   Check(!(bool)Get(pet,"dragging")&&Math.Abs(pet.Left-left)<.01,"Small motion preserves tap for "+form);
+   drag(1,-16);
+   Check(pet.ActiveAnimation=="waiting"&&!art.Walking&&transforms.OfType<TranslateTransform>().Single().Y<0,"Vertical pickup for "+form);
+   double x=1;
+   foreach(int sign in new[]{1,-1}){
+    double peak=0,firstPhase=(double)phase.GetValue(art);
+    for(int i=0;i<20;i++){
+     x+=4*sign;drag(x,-16);
+     peak=Math.Max(peak,(double)hop.GetValue(art));
+    }
+    Check(pet.ActiveAnimation==(sign>0?"running-right":"running-left")&&art.Walking&&art.AnimationElapsed>.7,
+      "Sustained directional drag and reversal for "+form);
+    Check(Math.Abs(pet.Left-left-x)<1&&Math.Abs(pet.Top-top+16)<1&&transforms.OfType<RotateTransform>().Single().Angle==0,
+      "Pointer owns window position with no carried wobble for "+form);
+    if(art.HumanForm)Check(sign*(double)yaw.GetValue(art)>.9&&Math.Abs((double)phase.GetValue(art)-firstPhase)>.001,"Human eyes and strides follow the drag");
+    Check(rabbit?peak>.05:peak==0,"Only the rabbit bounds while dragging "+form);
+   }
+   drag(x+1,-16);
+   Check(pet.ActiveAnimation=="running-left","One-pixel jitter cannot flip "+form);
+   frame.Invoke(pet,new object[]{now+=.18});
+   Check(!art.Walking&&pet.ActiveAnimation=="waiting"&&(double)hop.GetValue(art)==0,"Paused drag returns to pickup for "+form);
+   drag(x+20,-16);
+   Check(gestures.Up(now).Kind==PetGestureKind.None,"Dragging does not fire a tap for "+form);
+   end.Invoke(pet,null);
+   frame.Invoke(pet,new object[]{now+=.04});
+   Check(!art.Walking&&!pet.ActiveAnimation.StartsWith("running-")&&(double)hop.GetValue(art)==0,"Release ends directional drag for "+form);
+  }finally{
+   gestures.Cancel();end.Invoke(pet,null);
+   pet.Left=left;pet.Top=top;
+   Set(pet,"lastFrame",start);Set(pet,"landedAt",Double.NegativeInfinity);
+   art.Clock=start;
+  }
+ }
  static Rect PaintedBounds(PetWindow pet){
   var content=(Grid)pet.Content;
   var overlays=content.Children.Cast<UIElement>().Where(c=>c!=pet.Art).ToDictionary(c=>c,c=>c.Visibility);
@@ -39,7 +97,84 @@ public static class UiSmokeTests {
    return new Rect(left,top,right+1-left,bottom+1-top);
   }finally{foreach(var item in overlays)item.Key.Visibility=item.Value;}
  }
+ static void CheckHumanStride(PetWindow pet,Rect standing,double scale){
+  var art=pet.Art;
+  var fields=BindingFlags.Instance|BindingFlags.NonPublic;
+  var update=typeof(PetArt).GetMethod("UpdateHumanMotion",fields);
+  var phase=typeof(PetArt).GetField("walkPhase",fields);
+  var yaw=typeof(PetArt).GetField("headYaw",fields);
+  var lead=typeof(PetArt).GetField("lookAhead",fields);
+  art.TrackGaze=false;
+  double h=art.SpriteBounds().Height;
+  foreach(double speed in new[]{.42,-.95}) {
+   bool bounds=true,cycle=true;
+   art.Animation=speed>0?"running-right":"running-left";
+   for(int n=0;n<45;n++){
+    double last=(double)phase.GetValue(art);
+    update.Invoke(art,new object[]{h*speed/30,1d/30,false,true,Math.Sign(speed)*1d,0d});
+    if(n==0)Check(Math.Sign(speed)*(double)lead.GetValue(art)>.9&&Math.Abs((double)yaw.GetValue(art))<.9,
+     "Eyes lead the head at start and on reversal at "+scale);
+    var pose=PaintedBounds(pet);
+    bounds &= pose.Left>0 && pose.Right<pet.Width && pose.Top>0 && pose.Bottom<pet.Height
+       && Math.Abs(pose.Bottom-standing.Bottom)<h*.042+1 && pose.Height>standing.Height*.94;
+    double step=((double)phase.GetValue(art)-last+1)%1;
+    if(n>0)cycle &= step>0 && step<=1.921/30;
+   }
+   Check(bounds,"Walking and chasing stay inside the viewport near the floor at "+scale+" speed "+speed);
+   Check(cycle,"Both strides track movement with bounded cadence at "+scale+" speed "+speed);
+   var preview=new PetArt();preview.CopyStateFrom(art);
+   Check((double)phase.GetValue(preview)==(double)phase.GetValue(art),"Preview matches feet of live pet");
+   Check(Math.Sign(speed)*(double)yaw.GetValue(art)>.97&&
+    (double)yaw.GetValue(preview)==(double)yaw.GetValue(art)&&
+    (double)lead.GetValue(preview)==(double)lead.GetValue(art),"Head faces the walk direction in both views at "+scale);
+  }
+  for(int n=0;n<10;n++)update.Invoke(art,new object[]{0d,1d/30,false,false,0d,0d});
+  art.Animation="idle";
+  Check(Math.Abs(PaintedBounds(pet).Height-standing.Height)<2,"Walk settles back into idle");
+  art.TrackGaze=true;
+  foreach(double x in new[]{.34,-.34}){
+   art.GazeX=x;
+   for(int n=0;n<16;n++)update.Invoke(art,new object[]{0d,1d/30,false,false,0d,0d});
+   double angle=Math.Sign(x)*(double)yaw.GetValue(art);
+   Check(angle>.70&&angle<.8,"Hover follows both sides without a full walking turn at "+scale);
+  }
+  art.TrackGaze=false;art.GazeX=0;
+  for(int n=0;n<20;n++)update.Invoke(art,new object[]{0d,1d/30,false,false,0d,0d});
+  Check((double)yaw.GetValue(art)==0&&(double)lead.GetValue(art)==0,"Head returns to center after hover at "+scale);
+ }
+ // The two solid ovals must remain distinct even when the far eye narrows.
+ // Use the live WPF visual so this also checks layer order and occlusion.
+ static void CheckInkEyes(){
+  var p=new PetArt{Width=384,Height=416,Clock=.4,Animation="idle",TrackGaze=true};
+  p.SetHumanForm(true,false);
+  p.Measure(new Size(384,416));p.Arrange(new Rect(0,0,384,416));
+  var fields=BindingFlags.Instance|BindingFlags.NonPublic;
+  var yaw=typeof(PetArt).GetField("headYaw",fields);
+  var lead=typeof(PetArt).GetField("lookAhead",fields);
+  foreach(double turn in new[]{-1d,-.72,-.33,0,.33,.72,1d}){
+   yaw.SetValue(p,turn);lead.SetValue(p,turn);
+   foreach(int blink in new[]{0,1}){
+    p.Blink=blink;p.InvalidateVisual();p.UpdateLayout();
+    var image=new System.Windows.Media.Imaging.RenderTargetBitmap(384,416,96,96,PixelFormats.Pbgra32);
+    image.Render(p);
+    var buffer=new byte[384*160*4];
+    image.CopyPixels(new Int32Rect(0,0,384,160),buffer,384*4,0);
+    int runs=0;bool last=false;
+    for(int x=0;x<384;x++){
+     int dark=0;
+     for(int y=0;y<160;y++){
+      int n=4*(y*384+x);
+      if(buffer[n+3]>240&&buffer[n+2]<18&&buffer[n+1]<14&&buffer[n]<18)dark++;
+     }
+     if(dark>3&&!last)runs++;
+     last=dark>3;
+    }
+    Check(runs==(blink==1?0:2),"Distinct black eyes and closed lids at yaw "+turn+", blink "+blink+", visible "+runs);
+   }
+  }
+ }
  static void CheckFormScale(PetWindow pet){
+  CheckInkEyes();
   var art=pet.Art;
   foreach(double scale in new[]{.28,.36,1.0}){
    pet.SetScale(scale);pet.UpdateLayout();
@@ -55,6 +190,8 @@ public static class UiSmokeTests {
    Check(Math.Abs(pet.Left+pet.Width/2-center)<2&&Math.Abs(Store.Load().Scale-scale)<.001,"Changing form keeps the center and chosen size at "+scale);
    Point face=new Point(human.X+human.Width*.5,human.Y+human.Height*.18);
    Check(pet.InputHitTest(face) is PetArt,"The enlarged boy's face receives desktop mouse input");
+   CheckHumanStride(pet,human,scale);
+   if(scale==.36)CheckDragStride(pet);
    art.Animation="jumping";art.AnimationElapsed=.39;var jump=PaintedBounds(pet);
    Check(jump.Top>=80&&jump.Bottom<pet.ActualHeight,"A full jump clears the toolbar and fits the actual window");
    art.BeginTail();art.Clock+=2.7;art.Animation="idle";var split=PaintedBounds(pet);
@@ -72,6 +209,7 @@ public static class UiSmokeTests {
   var lift=typeof(PetArt).GetField("HopLift",BindingFlags.Instance|BindingFlags.NonPublic);
   try{
    PetPack.Open(sample).Install(previous);
+   CheckDragStride(pet);
    pet.TossBall();
    double start=(double)Get(pet,"gameStarted"),duration=(double)Get(pet,"outboundDuration");
    int hops=(int)Get(pet,"fetchHops");
@@ -175,7 +313,16 @@ public static class UiSmokeTests {
   pet.Top-=65;pet.FinishPetDrag();Check(!pet.Pref.DockToTaskbar,"Dragging away releases the pet");
   pet.Top=area.Bottom-pet.Height-8;pet.FinishPetDrag();Check(pet.Pref.DockToTaskbar,"Dragging near the edge snaps the pet back");
   var ctx=(ContextMenu)typeof(PetWindow).GetMethod("BuildContext",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,null);
+  var translateEntry=ctx.Items.OfType<MenuItem>().First();
+  Check(Equals(translateEntry.Header,"随手翻译")&&!pet.TranslationShortcutActive,"Translation opens directly; global shortcut is opt-in");
+  translateEntry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+  var translator=(TranslationWindow)Get(pet,"translator");var workArea=pet.WorkArea();
+  Check(translator.IsVisible && workArea.Contains(new Rect(translator.Left,translator.Top,translator.Width,translator.Height)),"Float inside work area");
+  pet.OpenTranslation();Pump();
+  Check(ReferenceEquals(translator,Get(pet,"translator")),"Only one translation window");
+  translator.Close();Pump();Check(Get(pet,"translator")==null,"Closing releases the editor");
   CheckDesktopGames(pet,ctx);
+  CheckDragStride(pet);
   CheckRabbitFetch(pet,a[1]);
   var sizeItem=ctx.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"桌宠大小"));var box=(StackPanel)((MenuItem)sizeItem.Items[0]).Header;
   var scaleSlider=box.Children.OfType<Slider>().Single();scaleSlider.Value=.4;Check(Math.Abs(pet.Pref.Scale-.4)<.001,"Context slider resizes the actual pet");
@@ -219,6 +366,16 @@ public static class UiSmokeTests {
   pet.Pref.Roaming=true;typeof(PetWindow).GetField("hovered",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(pet,false);pet.PlayAnimation("waving",null);typeof(PetWindow).GetMethod("Animate",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(pet,new object[]{null,EventArgs.Empty});Check(pet.Art.Animation=="waving","Explicit actions take priority over automatic roaming while the pocket is closed");pet.Pref.Roaming=false;
   pet.OpenPocket();
   var roamPocket=(PocketWindow)Get(pet,"pocket");
+  var launch=Find<Button>(roamPocket).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="随手翻译");
+  launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+  var fromPocket=(TranslationWindow)Get(pet,"translator");
+  Check(fromPocket.IsVisible && !ReferenceEquals(fromPocket,translator),"New pocket entry opens a fresh editor");
+  fromPocket.Close();
+  pet.ToggleForm();Pump();
+  Check(Find<Button>(roamPocket).Any(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="御金练习"),"Switching in the pocket reveals human actions");
+  pet.ToggleForm();Pump();
+  Check(!Find<Button>(roamPocket).Any(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="御金练习"),"Switching back updates the pocket");
+  pet.Art.Clock+=1.0;pet.Art.SetHumanForm(false,false);
   Set(pet,"roamTime",15.0);Set(pet,"animationUntil",-1.0);
   pet.ToggleRoam();
   Check(!roamPocket.IsVisible && (double)Get(pet,"roamTime")==0,"Enabling walks closes the saved pocket and starts a fresh walk");

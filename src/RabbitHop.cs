@@ -26,7 +26,12 @@ public sealed partial class PetWindow {
         double flight=UnitPlay((phase-.20)/.53);
         // Weight shifts while feet are planted. The centre of mass travels in flight.
         Left=Confine(from+(to-from)*flight,area.Left,area.Right-Width);
-        double reach=Math.Abs(to-from)/Math.Max(1,art.SpriteBounds().Height);
+        DrawBound(Math.Abs(to-from),phase);
+    }
+
+    void DrawBound(double length,double phase) {
+        double flight=UnitPlay((phase-.20)/.53);
+        double reach=length/Math.Max(1,art.SpriteBounds().Height);
         art.HopLift=Math.Min(.175,reach*.39)*4*flight*(1-flight);
         if (phase<.15) art.HopColumn=0;
         else if (phase<.32) art.HopColumn=2;

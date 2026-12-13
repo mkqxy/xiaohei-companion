@@ -1,145 +1,133 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Media;
 
 namespace XiaoheiDesktop {
 public sealed partial class PetArt {
-    const string HumanHair = "#11161C", HumanEdge = "#20201B";
-    const string HumanComplexion = "#E1CBBA", HumanEar = "#98AA67";
-    static Geometry HumanEyeIris { get { return Geo("M0,-24 C12,-24 17,-13 17,1 C17,17 12,25 0,25 C-12,25 -18,17 -18,2 C-18,-13 -12,-24 0,-24 Z"); } }
+    const string CelHair="#1D1718", CelLine="#40251F", CelEar="#EEE58F";
+    const double CelWeight=3.65;
 
-    // Coordinates follow the 800 by 1200 front-view model used for the body.
-    // The gap in the bottom outline leaves the neck visible during a head turn.
-    void DrawReferenceHead(DrawingContext d, bool eating, BoyPose gesture) {
-        Path(d,
-            "M264,203 C279,160 331,146 395,145 C479,141 535,180 544,251 " +
-            "C546,278 530,298 544,318 C552,334 544,348 526,349 " +
-            "C528,363 522,377 509,374 C507,383 497,389 486,383 " +
-            "C482,392 474,400 462,393 C457,401 450,404 444,397 " +
-            "C438,405 430,404 424,399 L423,376 Q399,365 374,376 L373,399 " +
-            "Q368,407 361,398 Q354,407 345,400 Q337,405 333,397 " +
-            "Q319,404 315,392 Q303,397 298,385 Q285,388 282,374 " +
-            "Q267,381 266,350 Q246,350 250,329 Q252,316 260,310 " +
-            "Q247,275 256,237 Z",HumanHair,HumanEdge,3.3);
-        Path(d,"M289,324 Q278,348 281,371 M303,361 Q298,378 306,385 M495,363 Q502,379 494,382 M510,352 Q510,364 508,372",
-            null,"#242523",2.0);
-
-        double yaw=gesture.FaceYaw;
-        d.PushTransform(new TranslateTransform(yaw*21,0));
-        d.PushTransform(new ScaleTransform(1-.24*Math.Abs(yaw),1,400,290));
-        PaintReferenceEar(d,false);
-        PaintReferenceEar(d,true);
-        d.Pop();
-        // Shift the facial plane over the hair silhouette. The far eye foreshortens.
-        d.PushTransform(new ScaleTransform(1-.22*Math.Abs(yaw),1,400,387));
-        const string faceContour = "M395,381 C361,379 332,369 317,351 C310,343 310,334 311,317 " +
-            "L313,284 C314,244 334,219 365,208 Q408,180 465,212 " +
-            "C482,229 484,259 486,283 L488,322 C489,339 484,351 473,360 " +
-            "C458,373 430,380 407,381";
-        Path(d,faceContour+" Z",HumanComplexion,null,0);
-        Path(d,faceContour,null,HumanEdge,3.2);
-
-        double blink=Sleeping?1:Math.Max(0,Math.Min(1,Blink));
-        if(!Sleeping && blink<.01) {
-            // Standalone previews use the same closing eyelids as the live pet.
-            double cycle=(Clock+1.85)%4.93;
-            if(cycle<.16)blink=Math.Sin(Math.PI*cycle/.16);
-        }
-        double glanceX = 1.9*Math.Max(-1,Math.Min(1,GazeX));
-        double glanceY = 1.4*Math.Max(-1,Math.Min(1,GazeY));
-        if(gesture.Active || GuestAttention){glanceX=gesture.LookX;glanceY=gesture.LookY;}
-        d.PushTransform(new ScaleTransform(1+Math.Min(0,yaw)*.54,1,355,292));
-        PaintReferenceEye(d,355+9*yaw,292,glanceX,glanceY,blink,false);
-        d.Pop();
-        d.PushTransform(new ScaleTransform(1-Math.Max(0,yaw)*.54,1,444,292));
-        PaintReferenceEye(d,444+4*yaw,292.5,glanceX,glanceY,blink,true);
-        d.Pop();
-
-        Path(d,"M397,310 Q395,314 396,320",null,"#392D24",2.9);
-        if (MouthActive) {
-            double open=MouthAmount;
-            if(open>.04) E(d,399,353,7+6*open,1.2+8*open,"#945D59",HumanEdge,2.2);
-            else Path(d,"M385,352 Q397,356 411,352",null,HumanEdge,2.4);
-        } else if (eating) {
-            double size=1.1+Math.Abs(Math.Sin(Clock*5));
-            E(d,400,354,3.5+size,size,"#795849",null,0);
-        } else if (gesture.Smile || (!gesture.Active && (Animation=="waving"||Animation=="jumping"))) {
-            Path(d,"M382,350 C390,355 407,355 417,350 C414,358 408,362 399,362 Q388,362 382,350 Z",
-                "#AA796A",HumanEdge,2.8);
-        } else if (Animation=="failed") {
-            Path(d,"M385,356 C393,350 406,350 415,355",null,HumanEdge,2.8);
-        } else {
-            Path(d,"M383,351 Q400,362 416,351",null,HumanEdge,3.2);
-        }
-
-        d.Pop();
-        // A low fringe, with one lock hanging on each side of the face.
-        Path(d,
-            "M281,153 C277,140 281,119 292,114 C304,108 308,121 320,123 " +
-            "C326,123 337,115 350,110 C377,97 398,94 420,99 " +
-            "C445,102 463,113 473,130 C474,117 478,105 488,100 " +
-            "C497,93 507,96 511,105 C518,119 509,138 500,147 " +
-            "Q517,142 522,158 C536,166 540,186 531,203 Q528,211 520,217 " +
-            "C530,224 535,242 533,259 C532,278 528,282 506,283 " +
-            "C493,284 477,283 468,278 Q452,268 447,248 " +
-            "C442,259 432,265 417,267 Q385,270 367,250 " +
-            "Q361,249 358,244 Q351,250 355,239 Q359,234 364,236 " +
-            "Q361,226 362,216 C353,225 344,234 337,245 " +
-            "C326,263 323,283 319,295 Q315,302 300,296 " +
-            "C282,291 273,274 272,254 Q269,241 273,225 " +
-            "Q259,241 253,234 Q252,223 255,213 " +
-            "Q251,200 265,187 Q263,178 276,166 Q283,157 295,152 Z",
-            HumanHair,HumanEdge,3.15);
-        // Subtle interior curves keep the forelock one dark mass at pet scale.
-        Path(d,"M282,155 Q296,149 307,148 M500,147 Q489,157 485,158 M487,158 Q509,157 521,166 " +
-            "M278,206 Q273,217 273,228 M531,203 Q526,216 515,213 " +
-            "M364,236 Q361,219 366,191 M446,249 Q450,237 448,224",
-            null,"#212522",2.9);
-        Path(d,"M367,249 C358,250 353,245 355,239 C358,232 368,233 375,240 Q380,247 374,248 " +
-            "M442,231 C435,228 428,231 424,237 Q419,248 427,249 Q437,249 441,240",null,"#232724",3.2);
-        d.Pop();
+    void DrawReferenceHead(DrawingContext d,bool eating,BoyPose pose) {
+        double yaw=GuestAttention?pose.FaceYaw*.94:
+            pose.Active?pose.HeadTurn*(HumanGreetingActive?.28:.70):headYaw;
+        DrawHeadModel(d,yaw,0,eating,pose);
     }
-    void PaintReferenceEar(DrawingContext d,bool right) {
-        d.PushTransform(new ScaleTransform(right?-1:1,1,400,220));
+
+    void DrawHeadModel(DrawingContext d,double yaw,double bounce,bool eating,BoyPose pose) {
+        double sign=yaw<0?-1:1,t=Unit(Math.Abs(yaw)),s=t*t;
+        d.PushTransform(new TranslateTransform(400,391));
+        d.PushTransform(new ScaleTransform(1.345*sign,1.33));
+        d.PushTransform(new TranslateTransform(-183,-352));
+        // The far ear slips behind the hair. Its border must not cross the cheek.
+        d.PushTransform(new TranslateTransform(-79*s,7*t));
+        d.PushTransform(new ScaleTransform(-1,1,183,220));
+        DrawEarCel(d,0);
+        d.Pop();d.Pop();
+        Nape.Paint(d,t,CelHair,CelLine,CelWeight);
+        d.PushTransform(new TranslateTransform(-43*s,0));
+        d.PushTransform(new ScaleTransform(-1,1,183,220));
+        SideLock.Paint(d,0,CelHair,CelLine,CelWeight);
+        d.Pop();d.Pop();
+        Path(d,"M163,317 L202,317 L202,354 Q202,359 207,360 Q184,365 159,360 Q164,357 163,351 Z",HumanSkin,null,0);
+        Path(d,"M163,332 L163,353 Q163,357 159,360 M202,332 L202,354 Q202,358 207,360",null,CelLine,3.2);
+        Cheeks.Paint(d,t,HumanSkin,CelLine,CelWeight);
+
+        double dx=TrackGaze?3.3*lookAhead:1.3*GazeX,dy=TrackGaze?2.8*GazeY:GazeY;
+        if(pose.Active || GuestAttention){dx=.63*pose.LookX;dy=.63*pose.LookY;}
+        dx=Math.Max(-3.8,Math.Min(3.8,dx*sign));
+        dy=Math.Max(-3.6,Math.Min(3.6,dy));
+        double blink=Sleeping?1:Unit(Blink);
+        if(!Sleeping && !measuredHumanMotion && blink<.01) {
+            double time=(Clock+1.85)%4.93;
+            if(time<.16)blink=Math.Sin(Math.PI*time/.16);
+        }
+        // At a glance both eyes travel together. On the final turn only
+        // the far eye narrows, leaving breathing room at the temple.
+        double shift=8*t*(1-t);
+        DrawInkEye(d,152+62*t+shift,276+4*t,1-.185*s,t,dx,dy,blink,false);
+        DrawInkEye(d,214+38*t+shift,276+9*t,1-.62*s,t,dx,dy,blink,true);
+        DrawCelMouth(d,183+41*t+shift,318+18*t,t,eating,pose.Smile);
+
+        DrawEarCel(d,t);
+        SideLock.Paint(d,t,CelHair,CelLine,CelWeight);
+        CrownTop.Paint(d,t,CelHair,CelLine,CelWeight);
+        CrownFill.Paint(d,t,CelHair,null,0);
+        NearFringe.Paint(d,t,CelHair,CelLine,CelWeight);
+        FarFringe.Paint(d,t,CelHair,CelLine,CelWeight);
+        Bang.Paint(d,t,CelHair,CelLine,CelWeight);
+        d.PushTransform(new TranslateTransform(65*t,9*t));
+        d.PushTransform(new ScaleTransform(1-.30*s,1,162,228));
+        Path(d,"M168,235 C156,238 153,222 162,224 Q169,225 170,231 M196,231 Q199,220 207,225 Q211,233 198,235",null,CelLine,3.1);
+        d.Pop();d.Pop();
+        // Follow the crown from a single off-center root in the front view.
+        double travel=Ease(t);
+        double along=(sign<0?.71:1.29)*(1-travel)+.115*travel;
+        Point root=CrownTop.OnArc(t,along<=1?2:3,along<=1?along:along-1);
+        Sprout(d,root.X,root.Y+3+bounce,(sign<0?-17:17)*(1-travel)-19*travel,
+               .72+.28*travel);
+        d.Pop();d.Pop();d.Pop();
+    }
+
+    void DrawEarCel(DrawingContext d,double turn) {
         double twitch=Clock%7;
         bool flick=!Sleeping && twitch>4.9 && twitch<5.16;
-        d.PushTransform(new RotateTransform(flick?2.5*Math.Sin(Math.PI*(twitch-4.9)/.26):0,280,227));
-        Path(d,"M285,155 C265,152 245,153 231,159 C221,163 220,186 223,202 " +
-            "Q224,217 229,232 C217,233 214,245 220,254 Q224,262 238,265 " +
-            "C225,271 223,281 230,288 Q239,297 254,291 " +
-            "C243,305 248,319 261,322 Q273,325 280,316 " +
-            "Q291,295 303,276 L318,234 L320,179 Z",HumanEar,HumanEdge,3.5);
-        Path(d,"M232,160 Q254,149 284,155 L282,160 Q271,167 265,178 Q249,168 231,164 Z",
-            HumanHair,HumanEdge,2.3);
-        Path(d,"M258,195 C245,197 246,210 253,219 C242,228 242,244 264,253 " +
-            "Q256,282 279,282 M250,297 Q255,292 257,289",
-            null,"#4D583B",2.8);
-        d.Pop();d.Pop();
+        d.PushTransform(new RotateTransform(flick?2.5*Math.Sin(Math.PI*(twitch-4.9)/.26):0,118,233));
+        EarShell.Paint(d,turn,CelEar,CelLine,CelWeight);
+        EarCap.Paint(d,turn,CelHair,CelLine,CelWeight);
+        EarInner.Paint(d,turn,"#B3B557",CelLine,3.35);
+        d.Pop();
     }
-    static void PaintReferenceEye(DrawingContext d,double x,double y,double dx,double dy,double blink,bool right) {
+    static void Sprout(DrawingContext d,double x,double y,double slant,double amount) {
+        if(amount<.05)return;
         d.PushTransform(new TranslateTransform(x,y));
-        if (blink>.95) {
-            Path(d,"M-21,3 Q0,15 21,3",null,HumanEdge,3.4);
-        } else {
-            d.PushTransform(new ScaleTransform(1,1-.96*blink,0,3));
-            Path(d,"M-29,-10 C-27,-24 -19,-32 -3,-32 C13,-32 22,-23 23,-6 " +
-                "Q26,18 16,28 Q7,35 -11,32 C-23,29 -29,18 -29,6 Z",
-                "#F2F1E8",null,0);
-            d.PushTransform(new TranslateTransform(dx,dy));
-            d.DrawGeometry(B("#497566"),null,HumanEyeIris);
-            d.PushClip(HumanEyeIris);
-            Path(d,"M-24,-29 H24 V1 Q11,12 -5,9 Q-17,8 -23,13 Z","#356056",null,0);
-            Path(d,"M-23,11 C-12,4 -4,6 2,9 C11,13 17,7 22,10 L23,29 H-23 Z","#598671",null,0);
-            E(d,.1,-.6,8.2,12.6,"#153431","#102925",1.9);
-            E(d,-12.7,6.2,2.3,3.4,"#DEEAE2",null,0);
-            d.Pop();
-            d.DrawGeometry(null,P("#142425",3.1),HumanEyeIris);
-            d.Pop();
-            if(right) Path(d,"M-20,-20 C-10,-34 5,-35 16,-25 Q25,-17 28,-7",null,HumanEdge,3.8);
-            else Path(d,"M-28,-10 C-24,-26 -14,-33 0,-33 Q14,-34 22,-20",null,HumanEdge,3.8);
+        d.PushTransform(new RotateTransform(slant));
+        d.PushTransform(new ScaleTransform(.6+.4*amount,amount));
+        Path(d,"M-7,0 C-18,-25 -6,-40 5,-35 C15,-30 13,-9 6,0",CelHair,CelLine,CelWeight);
+        d.Pop();d.Pop();d.Pop();
+    }
+
+    static void DrawInkEye(DrawingContext d,double x,double y,double width,double turn,
+                            double dx,double dy,double close,bool far) {
+        d.PushTransform(new TranslateTransform(x,y));
+        d.PushTransform(new ScaleTransform(width,1-.025*turn));
+        double open=1-Ease((close-.02)/.91);
+        if(open>.03) {
+            d.PushTransform(new TranslateTransform(dx*open,dy*open+3*(1-open)));
+            d.PushTransform(new RotateTransform((far?15:8)*turn*open));
+            d.PushTransform(new ScaleTransform(1,open));
+            Path(d,"M0,-21 C8,-21 12,-12 12,0 C12,12 8,21 0,21 C-8,21 -12,12 -12,0 C-12,-12 -8,-21 0,-21 Z",
+                "#080508","#301C19",3.1);
+            d.Pop();d.Pop();d.Pop();
+        }
+        if(open<.20) {
+            d.PushOpacity(Ease((.20-open)/.17));
+            Path(d,"M-13,1 Q0,13 13,1",null,CelLine,3.7);
             d.Pop();
         }
-        d.Pop();
+        if(open>.015) {
+            d.PushTransform(new TranslateTransform(dx*.6,dy*.75+4*(1-open)));
+            d.PushTransform(new ScaleTransform(far?-1-.15*turn:1,1));
+            d.PushOpacity(Math.Min(1,open*3));
+            Path(d,"M-17,-12 C-13,-30 7,-38 16,-22",null,CelLine,3.65+turn*(far?1.5:.55));
+            d.Pop();d.Pop();d.Pop();
+        }
+        d.Pop();d.Pop();
+    }
+
+    void DrawCelMouth(DrawingContext d,double x,double y,double t,bool eating,bool smile) {
+        d.PushTransform(new TranslateTransform(x,y));
+        d.PushTransform(new RotateTransform(11*t));
+        d.PushTransform(new ScaleTransform(1-.21*t,1));
+        if(MouthActive && MouthAmount>.04) {
+            E(d,0,1,4+4*MouthAmount,1+6*MouthAmount,"#CB7863",CelLine,2.6);
+        } else if(eating) {
+            E(d,0,1,4.5,2+Math.Abs(Math.Sin(Clock*5)),CelLine,null,0);
+        } else if(smile || Animation=="waving" || Animation=="jumping") {
+            Path(d,"M-12,-3 Q0,2 12,-3 Q2,15 -12,-3 Z","#DD8875",CelLine,3.1);
+        } else if(Animation=="failed"){
+            Path(d,"M-9,1 Q0,-5 9,1",null,CelLine,3.9);
+        } else Path(d,"M-11,-2 Q-3,6 11,-1",null,CelLine,4.0);
+        d.Pop();d.Pop();d.Pop();
     }
 }
 }

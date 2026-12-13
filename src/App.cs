@@ -18,7 +18,8 @@ using Forms = System.Windows.Forms;
 namespace XiaoheiDesktop {
 public sealed class Preferences {
     public bool HumanForm = false, DockToTaskbar = true;
-    public bool SoundEnabled = true;
+    public bool SoundEnabled = true, TranslationShortcut = false;
+    public bool AutoTranslate = true;
     public double SoundVolume = .30;
     public double Scale=.36, X=-99999, Y=-99999;
     public int LayoutVersion=0, FocusDuration=0;
@@ -117,7 +118,7 @@ public sealed partial class PetWindow : Window {
     double roamTime;
     public PetExpression CurrentExpression {get;private set;}
     bool dragging,pressing,hovered,autoSleeping;
-    Point down,original,lastDrag; bool initialized;
+    Point down,original; bool initialized;
     [DllImport("user32.dll")] static extern bool GetCursorPos(out NativePoint point);
     [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X,Y; }
     public PetWindow(EventWaitHandle signal,EventWaitHandle commandSignal=null) {
@@ -140,7 +141,7 @@ public sealed partial class PetWindow : Window {
         formPlayTool=AddTool("分身","放出或召回嘿咻",delegate{if(art.HumanForm)PracticeMetal();else SplitTail();});
         formFriendTool=AddTool("皇受","叫皇受来玩",delegate{if(art.HumanForm)VisitMaster();else VisitTabby();});
         AddTool("比丢","叫比丢来玩",VisitBidiu);
-        AddTool("工具","专注陪伴与天气",OpenTools);
+        AddTool("工具","翻译、专注与天气",OpenTools);
         RefreshFormTools();
         root.Children.Add(toolbar);BuildFocusBadge();
         art.Cursor=Cursors.Hand;
@@ -152,15 +153,13 @@ public sealed partial class PetWindow : Window {
             HandleGesture(gesture);WakeForInteraction();PostponeAmbient();
             // Capture can immediately route a mouse move while WPF changes its target.
             // Arm dragging only after that transition and store a screen-space origin.
-            if(art.CaptureMouse()){
-                down=PointerScreenPosition(e);lastDrag=down;original=new Point(Left,Top);
-                dragging=false;pressing=true;
-            } else {gestures.Cancel();dragging=false;pressing=false;}
+            if(art.CaptureMouse())BeginPetDrag(PointerScreenPosition(e));
+            else {gestures.Cancel();EndPetDrag();}
             e.Handled=true;
         };
-        art.MouseMove+=delegate(object s,MouseEventArgs e) { if(!pressing) return; Point p=PointerScreenPosition(e);Vector delta=p-down;double dpi=GetDpi();dragging=gestures.Move(delta.Length/dpi);if(dragging) {ClearActionSound();art.CancelActing();art.CancelHeadNap();animationUntil=0;double horizontal=p.X-lastDrag.X;if(Math.Abs(horizontal)>=2*dpi){movementDirection=horizontal<0?-1:1;lastDrag=p;}Left=original.X+delta.X/dpi;Top=original.Y+delta.Y/dpi;} };
-        art.MouseLeftButtonUp+=delegate { if(!pressing)return;bool moved=dragging;PetGesture gesture=gestures.Up(clock.Elapsed.TotalSeconds);pressing=false;art.ReleaseMouseCapture();if(moved)FinishPetDrag();dragging=false;HandleGesture(gesture); };
-        art.LostMouseCapture+=delegate {if(pressing||dragging)gestures.Cancel();pressing=false;dragging=false;};
+        art.MouseMove+=delegate(object s,MouseEventArgs e) {if(pressing)MovePetDrag(PointerScreenPosition(e),GetDpi());};
+        art.MouseLeftButtonUp+=delegate { if(!pressing)return;bool moved=dragging;PetGesture gesture=gestures.Up(clock.Elapsed.TotalSeconds);EndPetDrag();art.ReleaseMouseCapture();if(moved)FinishPetDrag();HandleGesture(gesture); };
+        art.LostMouseCapture+=delegate {if(pressing||dragging)gestures.Cancel();EndPetDrag();};
         root.MouseEnter+=delegate { hovered=true;toolbarVisibility.Enter();UpdateToolbar(clock.Elapsed.TotalSeconds); };
         root.MouseLeave+=delegate {hovered=false;toolbarVisibility.Leave(clock.Elapsed.TotalSeconds);UpdateToolbar(clock.Elapsed.TotalSeconds);};
         scaleSave.Tick+=delegate {scaleSave.Stop();Save();};
@@ -169,7 +168,9 @@ public sealed partial class PetWindow : Window {
         MouseWheel+=delegate(object s,MouseWheelEventArgs e){ if((Keyboard.Modifiers&ModifierKeys.Control)!=0) SetScale(Pref.Scale+(e.Delta>0?.05:-.05)); };
         Loaded+=delegate { double savedX=Pref.X,savedY=Pref.Y;SetScale(Pref.Scale);var w=SystemParameters.WorkArea;Left=Double.IsNaN(savedX)||Double.IsInfinity(savedX)||savedX==-99999?w.Right-Width-42:savedX;Top=Double.IsNaN(savedY)||Double.IsInfinity(savedY)||savedY==-99999?w.Bottom-Height-10:savedY;ClampToScreen();initialized=true;Save();if(Timer.Running||FocusPaused)UpdateFocusBadge();else Say(Profile.greeting,9,true);if(SpriteAtlas.LoadWarning.Length>0)Say(SpriteAtlas.LoadWarning,12,true);if(CustomizationProfile.LoadWarning.Length>0)Say(CustomizationProfile.LoadWarning,12,true); };
         LocationChanged+=delegate { if(pocket!=null&&pocket.IsVisible&&!pocket.IsActive) pocket.PlaceNearPet(); };
-        Closing+=delegate {scaleSave.Stop();audio.Dispose();StopGuestPlay();Save();frame.Stop();tick.Stop();if(tray!=null){tray.Visible=false;tray.Dispose();}if(trayMenu!=null)trayMenu.Dispose();};
+        Closing+=delegate {if(translator!=null)translator.Close();scaleSave.Stop();audio.Dispose();StopGuestPlay();Save();frame.Stop();tick.Stop();if(tray!=null){tray.Visible=false;tray.Dispose();}if(trayMenu!=null)trayMenu.Dispose();};
+        SourceInitialized+=delegate {if(Pref.TranslationShortcut)SetTranslationShortcut(true);};
+        Closed+=delegate {ReleaseTranslationShortcut();};
         BuildTray(); frame.Interval=TimeSpan.FromMilliseconds(40);frame.Tick+=Animate;frame.Start();tick.Interval=TimeSpan.FromSeconds(1);tick.Tick+=Tick;tick.Start();SetWater(Pref.WaterMinutes,false);
     }
     double GetDpi() { var p=PresentationSource.FromVisual(this); return p==null?1:p.CompositionTarget.TransformToDevice.M11; }
@@ -271,10 +272,14 @@ public sealed partial class PetWindow : Window {
     public int ProcessPendingCommands(){return ActionCommand.DispatchPending(delegate(ActionCommand request){if(!IsVisible)Show();PlayAnimation(request.animation,request.message);});}
     void Notify(string title,string body){if(!IsVisible)Show();ClampToScreen();Say(title+"\n"+body,14,true);tray.BalloonTipTitle=title;tray.BalloonTipText=body;tray.ShowBalloonTip(6000);}
     void Animate(object sender,EventArgs e){
-        double t=clock.Elapsed.TotalSeconds,dt=Math.Min(.12,t-lastFrame);lastFrame=t;
+        double t=clock.Elapsed.TotalSeconds;
+        if(!IsVisible&&(pocket==null||!pocket.IsVisible)){lastFrame=art.Clock=t;return;}
+        AnimateAt(t);
+    }
+    void AnimateAt(double t){
+        double dt=Math.Max(0,Math.Min(.12,t-lastFrame));lastFrame=t;
         art.Clock=t;HandleGesture(gestures.Tick(t));UpdateToolbar(t);
-        if(!IsVisible&&(pocket==null||!pocket.IsVisible))return;
-        UpdateAudioSettings();UpdateCarryMotion(t);art.Sleeping=Companion.Sleeping;art.Hovered=hovered;
+        UpdateAudioSettings();art.Sleeping=Companion.Sleeping;art.Hovered=hovered;
         UpdateSoundCue();if(tallLayout&&!art.HumanForm&&!art.MasterActive&&!art.IsChangingForm)UpdateFormLayout(false);
         if(t>expressionUntil)CurrentExpression=PetExpression.Idle;
         if(t>nextExpression&&CompanionReactions.CanAutoReact(Pref.AutoExpressions,Pref.Quiet,Companion.Sleeping,Timer.Running,hovered,pressing,t<animationUntil||art.HeadNapActive||art.Performing||desktopGame!=DesktopGame.None,pocket!=null&&pocket.IsVisible)){StartAnimation(reactions.NextAmbient(random),null,true);}
@@ -282,7 +287,7 @@ public sealed partial class PetWindow : Window {
         art.Reaction=Math.Max(0,Math.Min(1,(reactUntil-t)/2.8));art.Eating=false;art.Playing=false;
         if(t>nextBlink){blinkStart=t;nextBlink=t+3+random.NextDouble()*5;}
         double b=t-blinkStart;art.Blink=b<.24?Math.Sin(b/.24*Math.PI):0;
-        NativePoint pos;if(GetCursorPos(out pos)){
+        NativePoint pos;if(IsVisible&&GetCursorPos(out pos)){
             Point local=PointFromScreen(new Point(pos.X,pos.Y));double gx=Math.Max(-1,Math.Min(1,(local.X/Width-.5)*1.5)),gy=Math.Max(-1,Math.Min(1,(local.Y/Height-.48)*1.5));
             art.GazeX+=(gx-art.GazeX)*.13;art.GazeY+=(gy-art.GazeY)*.13;
         }
@@ -311,96 +316,157 @@ public sealed partial class PetWindow : Window {
                 next=BoundToward(t,hopTo,WorkArea(),BoundDuration);
             else ResetHop();
         }
-        if(dragging)next="waiting";
         string gamePose=UpdateDesktopPlay(t,dt);
         if(gamePose!=null)next=gamePose;
-        art.UpdateHumanMotion(Left-motionLeft,dt,dragging,gamePose!=null,HumanGameDirection,HumanCarryingBall);
+        double dragStep=dragging?SampleDrag(t,dt):0;
+        bool carried=dragging&&dragStep==0;
+        if(dragging)next=carried?"waiting":dragStep<0?"running-left":"running-right";
+        UpdateCarryMotion(t,carried);
+        art.TrackGaze=next=="idle"&&hovered&&!pressing&&!Companion.Sleeping;
+        art.UpdateHumanMotion(dragging?dragStep:Left-motionLeft,dt,carried,gamePose!=null,HumanGameDirection,HumanCarryingBall);
         if(next!=ActiveAnimation){ActiveAnimation=next;stateStarted=t;}
-        art.Walking=explicitMove||walk||dragging||gamePose=="running-left"||gamePose=="running-right";art.Animation=ActiveAnimation;art.AnimationElapsed=t-stateStarted;art.AnimationSpeed=Profile.animationSpeed*(Companion.Sleeping?.5:1);art.TrackGaze=ActiveAnimation=="idle"&&hovered&&!pressing&&!Companion.Sleeping;art.InvalidateVisual();
+        art.Walking=next=="running-left"||next=="running-right";art.Animation=ActiveAnimation;art.AnimationElapsed=t-stateStarted;art.AnimationSpeed=Profile.animationSpeed*(Companion.Sleeping?.5:1);art.InvalidateVisual();
         if(pocket!=null)pocket.RefreshAnimation(art);
     }
     ContextMenu BuildContext(){
-        var m=new ContextMenu{FontFamily=FontFamily,FontSize=14,Background=PetArt.B("#FFFDF7"),Foreground=PetArt.B("#344C3C")};
-        Action<string,Action> add=(label,act)=>{var i=new MenuItem{Header=label,Padding=new Thickness(10,6,10,6)};i.Click+=delegate{act();};m.Items.Add(i);};
-        if(art.HumanForm){add("打招呼",GreetAsHuman);add("御金练习",PracticeMetal);m.Items.Add(new Separator());}
-        add("抛球接回",TossBall);add("跟着鼠标走",FollowPointer);m.Items.Add(new Separator());
-        add("找师父练习",VisitMaster);add("变身",ToggleForm);add("尾巴分身",SplitTail);add("皇受",VisitTabby);add("比丢",VisitBidiu);m.Items.Add(new Separator());
+        var m=new ContextMenu{FontFamily=FontFamily,FontSize=14,Background=Brushes.White,Foreground=UI.Ink,BorderBrush=UI.Line,Padding=new Thickness(4)};
+        Action<ItemsControl,string,Action> item=(parent,label,act)=>{
+            var i=new MenuItem{Header=label,Padding=new Thickness(8,5,12,5)};
+            i.Click+=delegate{act();};parent.Items.Add(i);
+        };
+        Action<string,Action> add=(label,act)=>item(m,label,act);
+        add("随手翻译",OpenTranslation);
+        var translate=(MenuItem)m.Items[0];
+        if(TranslationShortcutActive)translate.InputGestureText="Ctrl+Alt+T";
+        translate.Icon=PocketDesign.Icon("translate",UI.Green,17);translate.Foreground=UI.Green;translate.FontWeight=FontWeights.SemiBold;
+        add("打开小黑的口袋",OpenPocket);add("专注与天气",OpenTools);m.Items.Add(new Separator());
+        if(art.HumanForm){add("打招呼",GreetAsHuman);add("御金练习",PracticeMetal);}
+        add("抛球接回",TossBall);add("跟着鼠标走",FollowPointer);add(Pref.Roaming?"停下散步":"在桌面散步",ToggleRoam);
+        add("变身",ToggleForm);add("找师父练习",VisitMaster);
+        var more=new MenuItem{Header="更多互动",Padding=new Thickness(8,5,12,5)};m.Items.Add(more);
+        Action<string,Action> extra=(label,act)=>item(more,label,act);
+        extra("尾巴分身",SplitTail);extra("皇受",VisitTabby);extra("比丢",VisitBidiu);
+        extra("喂小鱼干",Feed);extra("跑几步",QuickRun);extra("嘿咻上头打盹",HeadNap);extra("嘿咻捉迷藏",FindHeyxiu);
+        add(Companion.Sleeping?"结束休息":"安静休息",Sleep);m.Items.Add(new Separator());
         var size=new MenuItem{Header="桌宠大小"};size.Items.Add(new MenuItem{Header=SizeChooser(),StaysOpenOnClick=true});m.Items.Add(size);
         var dock=new MenuItem{Header="贴住任务栏上沿",IsCheckable=true,IsChecked=Pref.DockToTaskbar};dock.Click+=delegate{SetDocked(dock.IsChecked);};m.Items.Add(dock);
-        add("打开小黑的口袋",OpenPocket);add("专注与天气",OpenTools);m.Items.Add(new Separator());
-        add("喂小鱼干",Feed);add("跑几步",QuickRun);add("嘿咻上头打盹",HeadNap);add("嘿咻捉迷藏",FindHeyxiu);
-        add(Companion.Sleeping?"结束休息":"安静休息",Sleep);add(Pref.Roaming?"停下散步":"在桌面散步",ToggleRoam);m.Items.Add(new Separator());add("暂时藏起来（托盘找我）",ToggleVisible);add("退出小黑",Quit);
+        m.Items.Add(new Separator());add("暂时藏起来（托盘找我）",ToggleVisible);add("退出小黑",Quit);
         m.PlacementTarget=art;return m;
     }
     public static string ExpressionName(PetExpression expression){switch(expression){case PetExpression.Confused:return "等你回应";case PetExpression.Unimpressed:return "认真检查";case PetExpression.Startled:return "开心小跳";case PetExpression.Grumpy:return "委屈一下";case PetExpression.Cheer:return "开心小跳";case PetExpression.Roll:return "认真检查";case PetExpression.Yawn:return "轻轻招手";default:return "招招手";}}
     void BuildTray(){
         tray=new Forms.NotifyIcon();tray.Text="小黑桌面伙伴 · 双击打开口袋";
         try{tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);}catch{tray.Icon=System.Drawing.SystemIcons.Application;}
-        trayMenu=new Forms.ContextMenuStrip();trayMenu.Items.Add("打开小口袋",null,delegate{Dispatcher.Invoke(new Action(OpenPocket));});trayMenu.Items.Add("显示 / 隐藏小黑",null,delegate{Dispatcher.Invoke(new Action(ToggleVisible));});trayMenu.Items.Add("回到屏幕右下角",null,delegate{Dispatcher.Invoke(new Action(delegate{Show();var a=SystemParameters.WorkArea;Left=a.Right-Width-32;Top=a.Bottom-Height;SetDocked(true);}));});trayMenu.Items.Add(new Forms.ToolStripSeparator());trayMenu.Items.Add("退出",null,delegate{Dispatcher.Invoke(new Action(Quit));});
+        trayMenu=new Forms.ContextMenuStrip();trayMenu.Items.Add("随手翻译",null,delegate{Dispatcher.Invoke(new Action(OpenTranslation));});trayMenu.Items.Add("打开小口袋",null,delegate{Dispatcher.Invoke(new Action(OpenPocket));});trayMenu.Items.Add("显示 / 隐藏小黑",null,delegate{Dispatcher.Invoke(new Action(ToggleVisible));});trayMenu.Items.Add("回到屏幕右下角",null,delegate{Dispatcher.Invoke(new Action(delegate{Show();var a=SystemParameters.WorkArea;Left=a.Right-Width-32;Top=a.Bottom-Height;SetDocked(true);}));});trayMenu.Items.Add(new Forms.ToolStripSeparator());trayMenu.Items.Add("退出",null,delegate{Dispatcher.Invoke(new Action(Quit));});
         tray.ContextMenuStrip=trayMenu;tray.DoubleClick+=delegate{Dispatcher.Invoke(new Action(OpenPocket));};tray.BalloonTipClicked+=delegate{Dispatcher.Invoke(new Action(OpenPocket));};tray.Visible=true;
     }
 }
 public static class UI {
-    public static readonly Brush Ink=PetArt.B("#263E32"),Muted=PetArt.B("#788577"),Green=PetArt.B("#486C4B"),Line=PetArt.B("#E2E8DB");
+    public static readonly Brush Ink=PetArt.B("#1A362F"),Muted=PetArt.B("#60736D"),Green=PetArt.B("#196653"),Line=PetArt.B("#DFE8E2");
     public static TextBlock Text(string text,double size,Brush color){return new TextBlock {Text=text,FontSize=size,Foreground=color,TextWrapping=TextWrapping.Wrap};}
     public static Button Button(string label,Action action,bool primary){
-        var b=new Button{Content=label,FontSize=13,Padding=new Thickness(14,10,14,10),Cursor=Cursors.Hand,Background=primary?Green:PetArt.B("#EFF3E8"),Foreground=primary?System.Windows.Media.Brushes.White:Ink,BorderThickness=new Thickness(0),HorizontalContentAlignment=HorizontalAlignment.Center};
+        var b=new Button{Content=label,FontSize=13,Padding=new Thickness(14,10,14,10),Cursor=Cursors.Hand,Background=primary?Green:PetArt.B("#EBF3EF"),Foreground=primary?System.Windows.Media.Brushes.White:Ink,BorderThickness=new Thickness(0),HorizontalContentAlignment=HorizontalAlignment.Center};
         var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(11));border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
-        var cp=new FrameworkElementFactory(typeof(ContentPresenter));cp.SetValue(FrameworkElement.MarginProperty,new TemplateBindingExtension(Control.PaddingProperty));cp.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);cp.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(cp);
-        var temp=new ControlTemplate(typeof(Button)){VisualTree=border};var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(UIElement.OpacityProperty,.78));temp.Triggers.Add(hover);var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};disabled.Setters.Add(new Setter(UIElement.OpacityProperty,.4));temp.Triggers.Add(disabled);b.Template=temp;
+        var cp=new FrameworkElementFactory(typeof(ContentPresenter));cp.SetValue(FrameworkElement.MarginProperty,new TemplateBindingExtension(Control.PaddingProperty));cp.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));cp.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(cp);
+        var temp=new ControlTemplate(typeof(Button)){VisualTree=border};var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(UIElement.OpacityProperty,.78));temp.Triggers.Add(hover);var pressed=new Trigger{Property=System.Windows.Controls.Button.IsPressedProperty,Value=true};pressed.Setters.Add(new Setter(UIElement.OpacityProperty,.60));temp.Triggers.Add(pressed);var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};disabled.Setters.Add(new Setter(UIElement.OpacityProperty,.4));temp.Triggers.Add(disabled);b.Template=temp;
         b.Click+=delegate{action();};return b;
     }
     public static Border Card(UIElement content){return new Border{Background=System.Windows.Media.Brushes.White,BorderBrush=Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(17),Padding=new Thickness(18),Margin=new Thickness(0,0,0,12),Child=content};}
     public static StackPanel Stack(){return new StackPanel();}
     public static TextBlock Heading(string text){var t=Text(text,15,Ink);t.FontWeight=FontWeights.SemiBold;t.Margin=new Thickness(0,0,0,11);return t;}
-    public static CheckBox Check(string text,bool value,Action<bool> changed){var c=new CheckBox{Content=text,IsChecked=value,FontSize=14,Foreground=Ink,Margin=new Thickness(0,6,0,8),VerticalContentAlignment=VerticalAlignment.Center};c.Checked+=delegate{changed(true);};c.Unchecked+=delegate{changed(false);};return c;}
+    public static CheckBox Check(string text,bool value,Action<bool> changed){
+        var toggle=new CheckBox{Content=text,IsChecked=value,FontSize=14,Foreground=Ink,Cursor=Cursors.Hand,
+            Template=PocketDesign.SwitchTemplate(),Margin=new Thickness(0,6,0,9),MinHeight=24};
+        if(changed!=null) {
+            toggle.Checked+=delegate{changed(true);};
+            toggle.Unchecked+=delegate{changed(false);};
+        }
+        return toggle;
+    }
 }
 public sealed partial class PocketWindow:Window {
     public bool HasUnsavedNote { get { return noteDirty; } }
     readonly PetWindow pet; readonly StackPanel page=new StackPanel();TextBlock status,stats,focusText;PetArt livePreview;
     CheckBox roamingControl;
     TextBlock noteStatus;TextBox note;bool noteDirty;DispatcherTimer noteSave;Button focusButton;string pendingNote;
+    readonly UniformGrid nav=new UniformGrid{Columns=4};
+    readonly ScrollViewer pages=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
     public PocketWindow(PetWindow owner){
-        pet=owner;Title="小黑的口袋 · 动作与个性化";Width=500;Height=760;MinWidth=460;MinHeight=620;ResizeMode=ResizeMode.CanResize;WindowStyle=WindowStyle.SingleBorderWindow;Background=PetArt.B("#F7F8F1");FontFamily=new FontFamily("Microsoft YaHei UI");Foreground=UI.Ink;Topmost=pet.Pref.Topmost;ShowInTaskbar=true;
-        var dock=new DockPanel{Margin=new Thickness(24,19,24,10)};Content=dock;
-        var head=new StackPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
-        var over=UI.Text("小黑和嘿咻 · 一起陪着你",11,UI.Muted);over.Margin=new Thickness(0,0,0,4);head.Children.Add(over);
-        var title=UI.Text("小黑的口袋",26,UI.Ink);title.FontWeight=FontWeights.SemiBold;head.Children.Add(title);
-        var nav=new UniformGrid{Columns=4,Margin=new Thickness(0,18,0,19)};
-        foreach(string tab in new[]{"陪伴","小工具","个性化","设置"}){string t=tab;var b=UI.Button(tab,delegate{ShowTab(t);},false);b.Margin=new Thickness(0,0,6,0);b.Padding=new Thickness(9,10,9,10);nav.Children.Add(b);}head.Children.Add(nav);
-        var foot=UI.Text("摸一下是喜欢，待在一起也是。",11,UI.Muted);foot.Margin=new Thickness(0,8,0,2);DockPanel.SetDock(foot,Dock.Bottom);dock.Children.Add(foot);
-        var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=page};dock.Children.Add(scroll);
+        pet=owner;Title="小黑的口袋 · 动作与个性化";Width=500;Height=738;MinWidth=450;MinHeight=450;ResizeMode=ResizeMode.CanResize;WindowStyle=WindowStyle.SingleBorderWindow;Background=PocketDesign.Page;FontFamily=new FontFamily("Microsoft YaHei UI");Foreground=UI.Ink;Topmost=pet.Pref.Topmost;ShowInTaskbar=true;
+        UseLayoutRounding=true;TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
+        var dock=new DockPanel {Margin=new Thickness(18,16,6,12)};Content=dock;
+        var head=new StackPanel{Margin=new Thickness(3,0,17,0)};DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
+        var line=new DockPanel();
+        var translate=PocketDesign.Control("translate","翻译","随手翻译",pet.OpenTranslation,UI.Green,Brushes.White);
+        translate.ToolTipOpening+=delegate{translate.ToolTip=pet.TranslationShortcutActive?"随手翻译 · Ctrl + Alt + T":"随手翻译";};
+        translate.Padding=new Thickness(14,8,14,8);DockPanel.SetDock(translate,Dock.Right);line.Children.Add(translate);
+        var title=PocketDesign.Row();title.Children.Add(PocketDesign.Badge(34));
+        var name=PocketDesign.Type("小黑的口袋",21,UI.Ink,true);name.Margin=new Thickness(10,0,0,0);title.Children.Add(name);
+        line.Children.Add(title);head.Children.Add(line);
+        foreach(string tab in new[]{"陪伴","小工具","个性化","设置"}){
+            string t=tab;var b=UI.Button(tab,delegate{ShowTab(t);},false);
+            b.Padding=new Thickness(6,7,6,7);b.FontSize=14;b.Height=34;nav.Children.Add(b);
+        }
+        head.Children.Add(new Border{Background=PetArt.B("#E7EEE9"),Padding=new Thickness(4),CornerRadius=new CornerRadius(14),
+            Margin=new Thickness(0,15,0,15),Child=nav});
+        pages.Content=page;page.Margin=new Thickness(2,0,8,0);dock.Children.Add(pages);
         ShowTab("陪伴");Closing+=delegate(object s,System.ComponentModel.CancelEventArgs e){FlushNote();if(noteDirty){e.Cancel=true;MessageBox.Show(this,"随手记未能保存，请先复制备份，再重试。\n"+Store.LastError,"保留未保存的随手记");}};Closed+=delegate{if(noteSave!=null)noteSave.Stop();};
     }
-    public void PlaceNearPet(){if(!IsVisible)return;var r=pet.WorkArea();double x=pet.Left-Width-10;if(x<r.Left+12)x=pet.Left+pet.Width+10;Left=Math.Max(r.Left+8,Math.Min(x,r.Right-Width-8));Top=Math.Max(r.Top+8,Math.Min(pet.Top+pet.Height-Height,r.Bottom-Height-8));}
-    internal void ShowTab(string tab){FlushNote();if(noteDirty){if(note!=null)pendingNote=note.Text;return;}weatherEpoch++;page.Children.Clear();note=null;focusButton=null;status=null;stats=null;focusText=null;livePreview=null;roamingControl=null;if(tab=="陪伴")CompanionPage();else if(tab=="小工具")ToolsPage();else if(tab=="个性化")PersonalizePage();else SettingsPage();RefreshLive();}
+    public void PlaceNearPet(){if(!IsVisible)return;var r=pet.WorkArea();if(Height>r.Height-16)Height=Math.Max(MinHeight,r.Height-16);double x=pet.Left-Width-10;if(x<r.Left+12)x=pet.Left+pet.Width+10;Left=Math.Max(r.Left+8,Math.Min(x,r.Right-Width-8));Top=Math.Max(r.Top+8,Math.Min(pet.Top+pet.Height-Height,r.Bottom-Height-8));}
+    internal void ShowTab(string tab){FlushNote();if(noteDirty){if(note!=null)pendingNote=note.Text;return;}
+        foreach(Button button in nav.Children) {
+            bool selected=(string)button.Content==tab;
+            button.Background=selected?Brushes.White:Brushes.Transparent;
+            button.Foreground=selected?UI.Green:UI.Muted;
+            button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+        }
+        pages.ScrollToTop();
+        weatherEpoch++;page.Children.Clear();note=null;focusButton=null;status=null;stats=null;focusText=null;livePreview=null;roamingControl=null;if(tab=="陪伴")CompanionPage();else if(tab=="小工具")ToolsPage();else if(tab=="个性化")PersonalizePage();else SettingsPage();RefreshLive();}
+    bool previewWasHuman;
     void CompanionPage(){
+        previewWasHuman=pet.Art.HumanForm;
         status=UI.Text("",13,UI.Muted);stats=UI.Text("",12,UI.Muted);
-        var hero=new Grid();hero.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(150)});hero.ColumnDefinitions.Add(new ColumnDefinition());
-        livePreview=new PetArt{Width=144,Height=168,CatFrameHeight=104};livePreview.CopyStateFrom(pet.Art);hero.Children.Add(livePreview);
-        var words=UI.Stack();words.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(words,1);hero.Children.Add(words);
-        words.Children.Add(UI.Heading(pet.Profile.name));words.Children.Add(status);stats.Margin=new Thickness(0,10,0,0);words.Children.Add(stats);page.Children.Add(UI.Card(hero));
+        livePreview=new PetArt{Width=134,Height=126,CatFrameHeight=83};livePreview.CopyStateFrom(pet.Art);
+        var words=UI.Stack();
+        var title=PocketDesign.Type(pet.Profile.name,19,UI.Ink,true);title.Margin=new Thickness(0,0,0,6);
+        title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;title.ToolTip=pet.Profile.name;
+        words.Children.Add(title);words.Children.Add(status);stats.Margin=new Thickness(0,14,0,0);words.Children.Add(stats);
+        page.Children.Add(PocketDesign.Hero(livePreview,words));
+        page.Children.Add(UI.Heading("伙伴与变身"));
         var visits=new UniformGrid{Columns=2};
         if(pet.Art.HumanForm){AddAction(visits,"打招呼","单击人形小黑",pet.GreetAsHuman);AddAction(visits,"御金练习","双击人形小黑",pet.PracticeMetal);}
         AddAction(visits,"找师父练习",pet.Art.HumanForm?"和无限师父打招呼":"跳进师父手心",pet.VisitMaster);AddAction(visits,"切换形态","猫形 / 人形",pet.ToggleForm);
         AddAction(visits,"尾巴分身","放出或召回嘿咻",pet.SplitTail);
         AddAction(visits,"皇受来串门","和小皇一起玩",pet.VisitTabby);
         AddAction(visits,"比丢来串门","和比丢一起玩",pet.VisitBidiu);
-        page.Children.Add(UI.Card(visits));
+        AddAction(visits,"嘿咻捉迷藏","找到嘿咻三次",pet.FindHeyxiu);
+        page.Children.Add(visits);
         var cinemaGrid=new UniformGrid{Columns=3,Margin=new Thickness(0,8,0,0)};
         for(int n=0;n<SpriteTimeline.States.Length;n++){string animation=SpriteTimeline.States[n];var button=UI.Button(SpriteTimeline.Labels[n],delegate{pet.PlayAnimation(animation,null);},false);button.Margin=new Thickness(0,0,6,7);button.Padding=new Thickness(5,10,5,10);cinemaGrid.Children.Add(button);}
         var cinema=new Expander{Header="全部动作",Content=cinemaGrid};
-        var actions=UI.Stack();actions.Children.Add(UI.Heading("一起做点小事"));var grid=new UniformGrid{Columns=2};
-        AddAction(grid,"抛球接回","在桌宠身上向上滚轮",pet.TossBall);AddAction(grid,"跟着鼠标走","向下滚轮，再左右移动鼠标",pet.FollowPointer);
+        var actions=UI.Stack();actions.Margin=new Thickness(0,8,0,0);actions.Children.Add(UI.Heading("一起做点小事"));var grid=new UniformGrid{Columns=2};
+        AddAction(grid,"抛球接回","鼠标放在身上向上滚",pet.TossBall);AddAction(grid,"跟着鼠标走","下滚后左右移动鼠标",pet.FollowPointer);
         AddAction(grid,"摸摸头","用招手回应你的喜欢",pet.Stroke);AddAction(grid,"喂小鱼干","记下一份小小奖励",pet.Feed);AddAction(grid,"一起玩","开心地小跳一下",pet.Play);AddAction(grid,"休息 / 叫醒","放慢动作，安静待着",pet.Sleep);actions.Children.Add(grid);
         roamingControl=UI.Check("让小黑在附近散步",pet.Pref.Roaming,delegate(bool v){if(pet.Pref.Roaming!=v)pet.ToggleRoam();});
-        actions.Children.Add(roamingControl);page.Children.Add(UI.Card(actions));
+        actions.Children.Add(roamingControl);page.Children.Add(actions);
         if(pet.Profile.customActions.Length>0){var custom=UI.Stack();custom.Children.Add(UI.Heading("我的小动作"));var buttons=new UniformGrid{Columns=2};foreach(CustomAction entry in pet.Profile.customActions){CustomAction chosen=entry;var b=UI.Button(entry.label,delegate{pet.RunCustom(chosen);},false);b.Margin=new Thickness(0,0,6,7);buttons.Children.Add(b);}custom.Children.Add(buttons);page.Children.Add(UI.Card(custom));}
         page.Children.Add(UI.Card(cinema));
         var hint=UI.Text(pet.Art.HumanForm?"单击小黑打招呼，双击练习御金，拖动搬家。":"靠近小黑就能变身、分身或叫伙伴。双击小跳，拖动搬家。",12,UI.Muted);page.Children.Add(hint);
     }
     public void RefreshAnimation(PetArt source){if(livePreview!=null)livePreview.CopyStateFrom(source);}
-    void AddAction(Panel host,string title,string subtitle,Action action){var words=UI.Stack();var label=UI.Text(title,14,UI.Ink);label.FontWeight=FontWeights.SemiBold;words.Children.Add(label);var small=UI.Text(subtitle,10,UI.Muted);small.Margin=new Thickness(0,5,0,0);words.Children.Add(small);var b=UI.Button(title,action,false);b.Content=words;b.Margin=new Thickness(0,0,7,8);b.HorizontalContentAlignment=HorizontalAlignment.Left;System.Windows.Automation.AutomationProperties.SetName(b,title);host.Children.Add(b);}
+    void AddAction(Panel host,string title,string subtitle,Action action){
+        var words=UI.Stack();
+        var label=PocketDesign.Type(title,14,UI.Ink,true);words.Children.Add(label);
+        var small=PocketDesign.Type(subtitle,11.5,UI.Muted);small.Margin=new Thickness(0,3,0,0);words.Children.Add(small);
+        var row=new DockPanel();
+        var icon=new Border{Background=PocketDesign.Mist,CornerRadius=new CornerRadius(11),Width=34,Height=34,Child=PocketDesign.Icon(title,UI.Green,20),
+            VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
+        DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);row.Children.Add(words);
+        var b=UI.Button(title,action,false);b.Background=Brushes.White;b.Content=row;b.Margin=new Thickness(0,0,7,7);b.MinHeight=62;
+        b.MouseEnter+=delegate{b.Background=PetArt.B("#DDF1E7");};b.MouseLeave+=delegate{b.Background=Brushes.White;};
+        b.Padding=new Thickness(10,8,6,8);b.HorizontalContentAlignment=HorizontalAlignment.Left;
+        System.Windows.Automation.AutomationProperties.SetName(b,title);host.Children.Add(b);
+    }
     void ToolsPage(){
         page.Children.Add(MakeFocusCard());page.Children.Add(MakeWeatherCard());
         var water=UI.Stack();water.Children.Add(UI.Heading("喝水小提醒"));var intervals=new System.Collections.Generic.List<int>(new[]{0,30,45,60});if(!intervals.Contains(pet.Pref.WaterMinutes))intervals.Add(pet.Pref.WaterMinutes);var combo=new ComboBox{FontSize=13,Padding=new Thickness(8)};foreach(int minutes in intervals)combo.Items.Add(minutes==0?"关闭，想喝就喝":"每 "+minutes+" 分钟");combo.SelectedIndex=intervals.IndexOf(pet.Pref.WaterMinutes);combo.SelectionChanged+=delegate{if(combo.SelectedIndex>=0)pet.SetWater(intervals[combo.SelectedIndex],true);};water.Children.Add(combo);page.Children.Add(UI.Card(water));
@@ -441,15 +507,17 @@ public sealed partial class PocketWindow:Window {
         var exchange=new UniformGrid{Columns=2};var import=UI.Button("导入配置 JSON",delegate{pet.ImportProfile();ShowTab("个性化");},false);var export=UI.Button("导出当前配置",pet.ExportProfile,false);import.Margin=new Thickness(0,0,6,0);exchange.Children.Add(import);exchange.Children.Add(export);page.Children.Add(exchange);
     }
     void SettingsPage(){
+        page.Children.Add(TranslationShortcutCard());
         page.Children.Add(AudioSettings());
         var display=UI.Stack();display.Children.Add(UI.Heading("舒服地待着"));display.Children.Add(UI.Check("小黑始终显示在其他窗口上方",pet.Pref.Topmost,delegate(bool b){pet.Pref.Topmost=b;pet.Topmost=b;Topmost=b;pet.Save();}));
         display.Children.Add(UI.Check("安静陪伴，减少闲聊气泡",pet.Pref.Quiet,delegate(bool b){pet.Pref.Quiet=b;pet.Profile.quiet=b;pet.Companion.Quiet=b;pet.Save();}));
         display.Children.Add(UI.Text("嘿咻和小黑在同一张动画中，一起陪着你。",12,UI.Muted));display.Children.Add(UI.Check("偶尔自己做个小动作",pet.Pref.AutoExpressions,delegate(bool b){pet.Pref.AutoExpressions=b;pet.Profile.autoExpressions=b;pet.Save();}));
         display.Children.Add(UI.Check("贴住任务栏上沿",pet.Pref.DockToTaskbar,pet.SetDocked));display.Children.Add(pet.SizeChooser());page.Children.Add(UI.Card(display));
-        var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n小黑无需联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
-        var about=UI.Text("小黑桌面伙伴 3.11.3\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
+        var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n翻译和天气需要联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
+        var about=UI.Text("小黑桌面伙伴 3.13.0\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
     }
     public void RefreshLive(){
+        if(livePreview!=null && previewWasHuman!=pet.Art.HumanForm){ShowTab("陪伴");return;}
         if(roamingControl!=null && roamingControl.IsChecked!=pet.Pref.Roaming)roamingControl.IsChecked=pet.Pref.Roaming;
         if(status!=null)status.Text=pet.Companion.Sleeping?"安静休息，动作放慢。":pet.Timer.Running?"陪你专注，不打扰。":pet.Pref.Roaming?"在附近走走，也等你摸摸头。":"在这里，陪你做自己的事。";if(stats!=null)stats.Text="摸摸头 "+pet.Companion.Pets+" 次  ·  小鱼干 "+pet.Companion.Snacks+" 条";UpdateFocusControls();}
 }

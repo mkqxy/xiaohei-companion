@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace XiaoheiDesktop {
 public sealed partial class PetArt {
-    const string HumanInk="#171817", HumanSkin="#E1CBBA", CollarGreen="#788757";
+    const string HumanInk="#171817", HumanSkin="#FFEAC2", CollarGreen="#788757";
     const string LongSleeve="#768856", Tee="#24272E", Trousers="#4F4B48";
     const string ShoeUpper="#323134", ShoeStrap="#B1962B", ShoeSole="#D3CBBE";
 
@@ -15,7 +15,7 @@ public sealed partial class PetArt {
         if(Math.Abs(direction)>.25 && !gesture.Active && !GuestAttention && !Sleeping && !split &&
             (running || heldBall>0 || Animation=="waiting" || weight>.09)) {
             d.PushTransform(new TranslateTransform(96,198));
-            DrawWalkingBoy(d,direction,measuredHumanMotion?walkDistance/WalkCycle:AnimationElapsed*1.65,weight);
+            DrawWalkingBoy(d,direction,measuredHumanMotion?walkPhase:AnimationElapsed*1.15,weight,measuredHumanMotion?walkPace:.28);
             d.Pop();
             return;
         }
@@ -80,9 +80,8 @@ public sealed partial class PetArt {
         if(gesture.Active || GuestAttention)tilt=gesture.HeadTilt;
         d.PushTransform(new TranslateTransform(9*gesture.HeadTurn,0));
         d.PushTransform(new RotateTransform(tilt+breath*.26,400,392));
-        d.PushTransform(new ScaleTransform(1-.065*Math.Abs(gesture.HeadTurn),1,400,392));
         DrawReferenceHead(d,eating,gesture);
-        d.Pop();d.Pop();d.Pop();
+        d.Pop();d.Pop();
         d.Pop();d.Pop();d.Pop();
         d.Pop();d.Pop();
         d.Pop();

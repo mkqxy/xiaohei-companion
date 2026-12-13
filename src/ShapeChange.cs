@@ -64,6 +64,7 @@ public sealed partial class PetArt {
             bool previous=PaintedHuman;
             CancelActing();
             HumanForm=human; CancelTail();
+            headYaw=lookAhead=walkFacing=walkWeight=heldBall=walkPace=0;
             changedAt=animate && previous!=human?Clock:Double.NegativeInfinity;
         } else if(!animate) changedAt=Double.NegativeInfinity;
         InvalidateVisual();
