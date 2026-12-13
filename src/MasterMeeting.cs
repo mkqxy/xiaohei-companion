@@ -13,7 +13,10 @@ public sealed partial class PetWindow {
         bubble.Visibility=Visibility.Collapsed;
         art.BeginMasterMeeting();
         UpdateFormLayout(true);
-        if(art.HumanForm){CueAfter("human-master",.76);}
+        if(art.HumanForm){
+            CueAfter("human-master",.76);
+            if(!audio.HasClip("human-master"))Say("师父！",2,false);
+        }
         else CueAfter("master-sleeve",2.06);
     }
 }
@@ -25,7 +28,7 @@ public sealed partial class PetArt {
     bool CatCallActive {get{return !HumanForm && Clock-callAt>=0 && (Clock-callAt<1.84 || MouthActive);}}
     internal bool Performing {get{return MasterActive || CatCallActive || MouthActive || HumanGestureActive;}}
     int MouthFrame {get{return mouth==null?-1:(int)((Clock-mouthAt)*25);}}
-    bool MouthActive {get{return mouth!=null && Clock>=mouthAt && MouthFrame<mouth.Length;}}
+    internal bool MouthActive {get{return mouth!=null && Clock>=mouthAt && MouthFrame<mouth.Length;}}
     double MouthAmount {get{return MouthActive?mouth[MouthFrame]:0;}}
     internal void BeginMouth(double[] track){mouth=track;mouthAt=Clock;}
     internal bool ClearMouth(){bool playing=MouthActive;mouth=null;return playing;}
@@ -39,38 +42,61 @@ public sealed partial class PetArt {
 
     void DrawCatCall(DrawingContext d,SpriteAtlas atlas) {
         Rect r=SpriteBounds();
-        double t=Clock-callAt,lift=Math.Sin(Math.PI*Unit(t/.45));
+        double t=Clock-callAt;
         d.PushTransform(new TranslateTransform(r.X,r.Y));
         d.PushTransform(new ScaleTransform(r.Width/192,r.Height/208));
-        double tuck=Ease((t-.29)/.40)*(1-Ease((t-1.12)/.53));
-        double side=Ease((t-.27)/.45)*(1-Ease((t-1.18)/.51));
-        // The little tail clone watches from the ground while Xiaohei rolls.
-        DrawHeyxiuBody(d,new Point(144,188),.96,1,1,0,0);
-        d.PushTransform(new TranslateTransform(9*side,0));
-        d.PushTransform(new RotateTransform(-3.4*lift+23*side,96,192));
-        d.PushTransform(new ScaleTransform(1+.07*tuck,1-.32*tuck,96,195));
-        d.PushOpacity(1-Ease((tuck-.25)/.57));
-        DrawSoloCat(d,atlas,false);
+        double rise=Math.Sin(Math.PI*Unit(t/.51));
+        double curl=Ease((t-.37)/.53)*(1-Ease((t-1.12)/.57));
+        double stretch=Ease((t-.29)/.54)*(1-Ease((t-1.06)/.53));
+        double wiggle=curl*Math.Sin((t-.84)*11);
+        const string ink="#392521",fur="#0A0604";
+        // Keep the face and the four paws readable as he rolls onto his side.
+        // The haunch stays on the grass. The tail, feet and head trail in turn.
+        double bx=96+23*stretch, by=166-5*stretch-7*Math.Sin(Math.PI*stretch);
+        // Slide the tail behind the haunch, then curl its tip up on the far side.
+        var tail=new StreamGeometry();
+        using(var c=tail.Open()) {
+            c.BeginFigure(new Point(77+47*stretch,by+12),false,false);
+            c.BezierTo(new Point(48+96*stretch,187-8*stretch),
+                new Point(35+139*stretch,173+5*stretch),
+                new Point(32+139*stretch,156-21*stretch-5*rise+5*wiggle),true,false);
+        }
+        d.DrawGeometry(null,new Pen(B(ink),26){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},tail);
+        d.DrawGeometry(null,new Pen(B(fur),18){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},tail);
+        d.PushTransform(new TranslateTransform(bx,by));
+        d.PushTransform(new RotateTransform(-76*stretch));
+        d.PushTransform(new ScaleTransform(1-.18*curl,1-.12*curl));
+        Path(d,"M-21,-41 Q-54,11 -31,27 Q-24,33 0,29 Q24,33 31,27 Q53,11 21,-41Z",fur,ink,4);
+        for(int side=-1;side<=1;side+=2) {
+            double bend=stretch*(side<0?45:8)+wiggle*side*5;
+            d.PushTransform(new ScaleTransform(side,1));
+            d.PushTransform(new RotateTransform(-side*bend,13,-5));
+            Path(d,"M23,-9 C27,7 29,30 16,32 Q0,36 3,-7",fur,ink,3.6);
+            d.Pop();d.Pop();
+        }
+        d.Pop();d.Pop();d.Pop();
+        double hx=96-21*curl,hy=80+54*curl-4*rise;
+        d.PushTransform(new TranslateTransform(hx,hy));
+        d.PushTransform(new RotateTransform(-61*curl+5*rise+2*wiggle));
+        d.PushTransform(new ScaleTransform(1-.21*curl,1-.21*curl));
+        d.PushTransform(new TranslateTransform(-96,-80));
+        if(atlas!=null) {
+            d.PushClip(Geo("M0,0 H192 V137 H135 L112,141 L80,141 L57,137 H0Z"));
+            int blink=t>.94 && t<1.12?3:0;
+            d.DrawImage(atlas.Frame(0,blink),new Rect(0,0,192,208));
+            d.Pop();
+        } else {
+            d.PushTransform(new ScaleTransform(.52,.59));DrawHead(d,Clock);d.Pop();
+        }
         double open=MouthAmount;
         if(open>.03) {
-            d.PushTransform(new ScaleTransform(1,1+open*.53,96,113));
+            d.PushTransform(new ScaleTransform(1,1+open*.59,96,113));
             Path(d,"M88,114 Q96,113 104,114 Q102,121 96,126 Q91,122 88,114 Z","#5F8991","#362220",2.7);
             d.Pop();
         }
-        d.Pop();
-        double turn=Ease((tuck-.20)/.58);
-        if(turn>0){
-            d.PushOpacity(turn);
-            // A tucked body, a back-facing ear and a loose tail show the
-            // direction of the turn even after the eyes disappear.
-            Path(d,"M119,168 Q151,172 157,147 Q158,138 164,140 Q172,143 167,158 Q156,187 127,188 Z","#090605","#392923",3);
-            Path(d,"M53,158 Q63,134 100,140 Q130,145 138,171 Q143,187 130,195 Q114,202 85,196 Q58,196 49,180 Z","#0A0706","#392923",3.4);
-            Path(d,"M89,178 Q106,153 126,163 M101,189 Q121,173 134,181",null,"#392923",2.2);
-            Path(d,"M43,164 C24,160 19,144 23,125 Q28,99 58,92 Q84,85 99,108 Q110,127 101,145 Q83,172 58,167 Z","#080604","#392923",3.5);
-            Path(d,"M53,113 L67,98 L81,133 Z","#B2C78E","#392923",2.5);
-            d.Pop();
-        }
-        d.Pop();d.Pop();d.Pop();d.Pop();d.Pop();
+        d.Pop();d.Pop();d.Pop();d.Pop();
+        DrawHeyxiuBody(d,new Point(144+17*curl,188-4*curl),1.18,1,1,0,0);
+        d.Pop();d.Pop();
     }
 
     void DrawMasterMeeting(DrawingContext d,SpriteAtlas atlas) {

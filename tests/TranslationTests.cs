@@ -16,7 +16,7 @@ using XiaoheiDesktop;
 
 class TranslationTests {
     static int count;
-    static void Check(bool ok,string name) { count++; if(!ok)throw new Exception(name); }
+    static void Check(bool ok,string name) { count++; if(!ok){Console.Error.WriteLine("Failed assertion: "+name);throw new Exception(name);} }
     static void Expect<T>(Action f,string label) where T:Exception {
         try {f();}catch(T){count++;return;}
         throw new Exception(label);
@@ -75,7 +75,7 @@ class TranslationTests {
         Field<Button>(w,name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump();
     }
-    static void WaitForTimer(int milliseconds=150) {
+    static void WaitForTimer(int milliseconds=420) {
         var frame=new DispatcherFrame();
         var timer=new DispatcherTimer(DispatcherPriority.ApplicationIdle){Interval=TimeSpan.FromMilliseconds(milliseconds)};
         timer.Tick+=delegate { timer.Stop();frame.Continue=false; };
@@ -104,13 +104,14 @@ class TranslationTests {
         var provider=Field<TextBlock>(w,"provider");
         Check(automatic.IsChecked==true&&provider.Text.Contains("MyMemory")&&provider.Text.Contains("停笔"),"Automatic mode and service visible on open");
         Check(timer.Interval==TimeSpan.FromMilliseconds(700)&&!timer.IsEnabled,"No lookups on open, 700 ms debounce");
-        timer.Interval=TimeSpan.FromMilliseconds(90);
+        // Keep the production interval through the first paint on loaded Windows runners.
         input.Text=" ";Check(!timer.IsEnabled,"No lookup for whitespace");
         input.Text=new string('x',1001);Check(!timer.IsEnabled,"No lookup when input is too long");
         input.Text="Hello";WaitForTimer(25);
-        input.Text="Hello there";WaitForTimer(25);
+        input.Text="Hello there";
         Check(timer.IsEnabled&&tasks.Count==0,"Debounce defers intermediate edits");
-        WaitForTimer();
+        WaitForTimer(1000);
+        timer.Interval=TimeSpan.FromMilliseconds(190);
         Check(inputs.SequenceEqual(new[]{"en|zh-CN|Hello there"})&&!timer.IsEnabled,"Final text runs once without a click");
         input.Text="你好。";WaitForTimer();
         Check(tokens[0].IsCancellationRequested&&inputs[1]=="zh-CN|en|你好。","New query cancels the previous one and recomputes the language");

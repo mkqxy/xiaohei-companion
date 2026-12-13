@@ -1,6 +1,8 @@
 # 小黑和嘿咻 · 桌面伙伴
 
-**3.13.0** · Windows 10 / 11 · 个人同人作品
+**3.14.0** · Windows 10 / 11 · 个人同人作品
+
+**点脸听小黑喵一声。** 猫形时，单击脸颊，小黑会喵一声、打个滚。点身体轮换表情，双击小跳。也可以右键选「喵一声」。
 
 按住小黑左右拖动，猫形和人形都会朝拖动的方向跑，换成随包的「柚子兔」还会一蹦一跳。停住或上下拖动时，桌宠会轻晃，松手就落地。
 
@@ -14,7 +16,7 @@
 
 [观看小黑和小柚的功能演示（MP4）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Demo.mp4) · [保存竖版封面](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Cover.jpg)
 
-视频由 3.13.0 的 WPF 界面和角色动作渲染剪辑而成，鼠标指针按演示步骤编排。
+66 秒演示先看猫形互动，再看人形小黑，最后演示自动翻译、专注计时、换装分享和小柚。视频用程序的 WPF 界面和角色动作渲染，指针按步骤编排。GitHub 和[夸克网盘](https://pan.quark.cn/s/f318f66f8082)都能看配乐版，含内置猫叫与自制《晚安喵》器乐改编。
 
 ![小黑和小柚的 Windows 桌宠功能演示](media/play-demo.gif)
 
@@ -30,7 +32,7 @@
 
 保留的旧版可从 [3.6 原版下载页](https://github.com/mkqxy/xiaohei-companion/releases/tag/v3.6.0) 获取。
 
-群里分享可直接发 [Windows 群分享整包（ZIP）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Group.zip)，包含程序、柚子兔外观、PDF 和新版功能演示和小柚实机视频。[单独看小柚的实机演示](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Yuzu-Demo.mp4)
+群里分享可直接发 [Windows 群分享整包（ZIP）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Group.zip)，包含程序、柚子兔外观、PDF、新版功能演示和小柚实机视频。[单独看小柚的实机演示](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Yuzu-Demo.mp4)
 
 给朋友转发的[下载与玩法指南（PDF）](https://github.com/mkqxy/xiaohei-companion/releases/latest/download/Xiaohei-Guide.pdf)带有固定下载按钮和二维码。
 
@@ -38,7 +40,7 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 如果想让 Codex 原生浮窗显示小黑、跟随任务状态，选 `小黑-Codex原生外观.zip`。双击安装脚本后，按下面的「原生版」步骤在应用中选中小黑。
 
-`小黑桌宠-3.13.0-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
+`小黑桌宠-3.14.0-源码.zip` 提供完整源码、离线配置编辑器、原生外观与构建脚本。开发者可按照[本地构建说明](docs/build.md)生成 EXE；使用打包脚本生成的 Native、Portable、Source 三种 ZIP 也可按下文操作。
 ## 原生版：三步使用
 
 1. 解压 Native ZIP，双击 `Install-Native.cmd`。无需管理员权限。
@@ -62,7 +64,9 @@ Windows 桌面版适合直接使用。右键旧版小黑，选「退出小黑」
 
 ## 小黑与伙伴的玩法
 
-点「变身」可看到小黑的自我介绍。人形台词默认以气泡显示，导入本地原声 WAV 后会跟随录音开口。猫形应声使用随包提供的幼猫实录。[声音与互动说明](docs/sound.md)
+**声音与台词**　公开包内置幼猫实录，人形台词默认用气泡显示，不含动画原片对白。右键选「声音与台词」，选择「人形自我介绍」或「人形喊师父」，点「换成本地 WAV」导入不超过 5 秒的 16 位 PCM WAV。
+
+变成人形或单击人形招手时，会播放「人形自我介绍」。人形小黑见到无限时，会播放「人形喊师父」。开启安静陪伴、专注中、关闭互动音效或音量为 0 时，互动不会发声。[声音与互动说明](docs/sound.md)
 
 右键选「找师父练习」。猫形小黑直接跃向无限的手掌，等他低头看过来，再跳回草岸。人形小黑会和无限练习御金。[动画角色参考](https://luoxiaohei-movie.com/tv/character/)
 

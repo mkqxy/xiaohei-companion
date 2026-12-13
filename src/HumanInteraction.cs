@@ -38,9 +38,12 @@ public sealed partial class PetWindow {
         return true;
     }
     public void GreetAsHuman() {
+        if(art.HumanForm && art.MouthActive)return;
         if(!BeginHumanInteraction())return;
         Companion.Stroke();
         art.BeginHumanGreeting();
+        CueAfter("human-hello",.16);
+        if(!audio.HasClip("human-hello"))Say("我叫小黑，我也是妖精。",3,false);
         Save();RefreshPocket();
     }
     public void PracticeMetal() {

@@ -148,7 +148,7 @@ public sealed partial class PetWindow : Window {
         art.MouseWheel+=PlayWithWheel;
         art.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e) {
             CancelDesktopPlay();
-            bool buddy=art.IsHeyxiu(e.GetPosition(art));PetGesture gesture=gestures.Down(clock.Elapsed.TotalSeconds,buddy,e.ClickCount==2,art.HumanForm);
+            bool buddy=art.IsHeyxiu(e.GetPosition(art));PetGesture gesture=gestures.Down(clock.Elapsed.TotalSeconds,buddy,e.ClickCount==2,art.HumanForm,art.IsCatFace(e.GetPosition(art)));
             if(!gestures.Pressed){pressing=false;art.ReleaseMouseCapture();HandleGesture(gesture);e.Handled=true;return;}
             HandleGesture(gesture);WakeForInteraction();PostponeAmbient();
             // Capture can immediately route a mouse move while WPF changes its target.
@@ -203,8 +203,8 @@ public sealed partial class PetWindow : Window {
         if(gesture.Kind==PetGestureKind.DoubleTap){Play();return;}
         if(gesture.Buddy){HeadNap();return;}
         if(gesture.Kind==PetGestureKind.Hold){PlayAnimation("waiting","爪爪给你，我在这儿呢。");RespondAsCat("pet");return;}
+        if(gesture.Face && !art.UsingCustomSkin){Meow();return;}
         Companion.Stroke();string line;string animation=reactions.NextTap(out line);PlayAnimation(animation,line);
-        if(animation=="waving" && !art.HumanForm && !art.UsingCustomSkin){art.BeginCatCall();CueAfter("cat-answer",.20);}
         Save();RefreshPocket();
     }
     public void QuickRun(){var area=WorkArea();PlayAnimation(Left+Width/2>area.Left+area.Width/2?"running-left":"running-right","跑几步，再回来陪你。");}
@@ -341,6 +341,8 @@ public sealed partial class PetWindow : Window {
         translate.Icon=PocketDesign.Icon("translate",UI.Green,17);translate.Foreground=UI.Green;translate.FontWeight=FontWeights.SemiBold;
         add("打开小黑的口袋",OpenPocket);add("专注与天气",OpenTools);m.Items.Add(new Separator());
         if(art.HumanForm){add("打招呼",GreetAsHuman);add("御金练习",PracticeMetal);}
+        else if(!art.UsingCustomSkin)add("喵一声",Meow);
+        add("声音与台词",OpenSoundSettings);
         add("抛球接回",TossBall);add("跟着鼠标走",FollowPointer);add(Pref.Roaming?"停下散步":"在桌面散步",ToggleRoam);
         add("变身",ToggleForm);add("找师父练习",VisitMaster);
         var more=new MenuItem{Header="更多互动",Padding=new Thickness(8,5,12,5)};m.Items.Add(more);
@@ -440,6 +442,10 @@ public sealed partial class PocketWindow:Window {
         AddAction(visits,"皇受来串门","和小皇一起玩",pet.VisitTabby);
         AddAction(visits,"比丢来串门","和比丢一起玩",pet.VisitBidiu);
         AddAction(visits,"嘿咻捉迷藏","找到嘿咻三次",pet.FindHeyxiu);
+        if(!pet.Art.HumanForm && !pet.Art.UsingCustomSkin) {
+            AddAction(visits,"喵一声","单击猫脸也可以",pet.Meow);
+            AddAction(visits,"声音与台词","试听或更换录音",pet.OpenSoundSettings);
+        }
         page.Children.Add(visits);
         var cinemaGrid=new UniformGrid{Columns=3,Margin=new Thickness(0,8,0,0)};
         for(int n=0;n<SpriteTimeline.States.Length;n++){string animation=SpriteTimeline.States[n];var button=UI.Button(SpriteTimeline.Labels[n],delegate{pet.PlayAnimation(animation,null);},false);button.Margin=new Thickness(0,0,6,7);button.Padding=new Thickness(5,10,5,10);cinemaGrid.Children.Add(button);}
@@ -451,7 +457,7 @@ public sealed partial class PocketWindow:Window {
         actions.Children.Add(roamingControl);page.Children.Add(actions);
         if(pet.Profile.customActions.Length>0){var custom=UI.Stack();custom.Children.Add(UI.Heading("我的小动作"));var buttons=new UniformGrid{Columns=2};foreach(CustomAction entry in pet.Profile.customActions){CustomAction chosen=entry;var b=UI.Button(entry.label,delegate{pet.RunCustom(chosen);},false);b.Margin=new Thickness(0,0,6,7);buttons.Children.Add(b);}custom.Children.Add(buttons);page.Children.Add(UI.Card(custom));}
         page.Children.Add(UI.Card(cinema));
-        var hint=UI.Text(pet.Art.HumanForm?"单击小黑打招呼，双击练习御金，拖动搬家。":"靠近小黑就能变身、分身或叫伙伴。双击小跳，拖动搬家。",12,UI.Muted);page.Children.Add(hint);
+        var hint=UI.Text(pet.Art.HumanForm?"单击招手，双击御金。右键「声音与台词」可试听和更换录音。":pet.Art.UsingCustomSkin?"双击小跳，左右拖动，试试蹦起来。":"点脸喵一声，点身体换表情，双击小跳，左右拖动跑起来。",12,UI.Muted);page.Children.Add(hint);
     }
     public void RefreshAnimation(PetArt source){if(livePreview!=null)livePreview.CopyStateFrom(source);}
     void AddAction(Panel host,string title,string subtitle,Action action){
@@ -507,14 +513,14 @@ public sealed partial class PocketWindow:Window {
         var exchange=new UniformGrid{Columns=2};var import=UI.Button("导入配置 JSON",delegate{pet.ImportProfile();ShowTab("个性化");},false);var export=UI.Button("导出当前配置",pet.ExportProfile,false);import.Margin=new Thickness(0,0,6,0);exchange.Children.Add(import);exchange.Children.Add(export);page.Children.Add(exchange);
     }
     void SettingsPage(){
-        page.Children.Add(TranslationShortcutCard());
         page.Children.Add(AudioSettings());
+        page.Children.Add(TranslationShortcutCard());
         var display=UI.Stack();display.Children.Add(UI.Heading("舒服地待着"));display.Children.Add(UI.Check("小黑始终显示在其他窗口上方",pet.Pref.Topmost,delegate(bool b){pet.Pref.Topmost=b;pet.Topmost=b;Topmost=b;pet.Save();}));
-        display.Children.Add(UI.Check("安静陪伴，减少闲聊气泡",pet.Pref.Quiet,delegate(bool b){pet.Pref.Quiet=b;pet.Profile.quiet=b;pet.Companion.Quiet=b;pet.Save();}));
+        display.Children.Add(UI.Check("安静陪伴，关闭互动声和闲聊气泡",pet.Pref.Quiet,delegate(bool b){pet.Pref.Quiet=b;pet.Profile.quiet=b;pet.Companion.Quiet=b;pet.Save();}));
         display.Children.Add(UI.Text("嘿咻和小黑在同一张动画中，一起陪着你。",12,UI.Muted));display.Children.Add(UI.Check("偶尔自己做个小动作",pet.Pref.AutoExpressions,delegate(bool b){pet.Pref.AutoExpressions=b;pet.Profile.autoExpressions=b;pet.Save();}));
         display.Children.Add(UI.Check("贴住任务栏上沿",pet.Pref.DockToTaskbar,pet.SetDocked));display.Children.Add(pet.SizeChooser());page.Children.Add(UI.Card(display));
         var home=UI.Stack();home.Children.Add(UI.Heading("小黑的住处"));home.Children.Add(UI.Text("关闭口袋，小黑会继续陪着你。\n藏起来后，可以从右下角托盘找回来。\n翻译和天气需要联网，随手记只保存在本机。",12,UI.Muted));var hide=UI.Button("暂时藏起小黑",delegate{pet.ToggleVisible();},false);hide.Margin=new Thickness(0,14,0,8);home.Children.Add(hide);var folder=UI.Button("打开本机数据文件夹",delegate{Directory.CreateDirectory(Store.Dir);Process.Start(new ProcessStartInfo{FileName=Store.Dir,UseShellExecute=true});},false);home.Children.Add(folder);page.Children.Add(UI.Card(home));
-        var about=UI.Text("小黑桌面伙伴 3.13.0\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
+        var about=UI.Text("小黑桌面伙伴 3.14.0\n悬停快捷互动 · 原生动作图集 · 可编辑配置与形象\n非官方同人作品 · 不会自动设置开机启动。",11,UI.Muted);about.LineHeight=21;page.Children.Add(about);var quit=UI.Button("收工，退出小黑",pet.Quit,false);quit.Margin=new Thickness(0,17,0,0);page.Children.Add(quit);
     }
     public void RefreshLive(){
         if(livePreview!=null && previewWasHuman!=pet.Art.HumanForm){ShowTab("陪伴");return;}

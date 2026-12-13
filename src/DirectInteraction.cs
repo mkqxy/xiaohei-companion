@@ -2,36 +2,36 @@ using System;
 namespace XiaoheiDesktop {
 public enum PetGestureKind { None, SingleTap, DoubleTap, Hold }
 public struct PetGesture {
-    public PetGestureKind Kind; public bool Buddy;
-    public PetGesture(PetGestureKind kind,bool buddy){Kind=kind;Buddy=buddy;}
+    public PetGestureKind Kind; public bool Buddy,Face;
+    public PetGesture(PetGestureKind kind,bool buddy,bool face=false){Kind=kind;Buddy=buddy;Face=face;}
 }
 // A clock supplied by the caller keeps Windows click timing and held drags testable.
 public sealed class PetGestureController {
     public const double HoldSeconds=.65,DragDistance=6;
     readonly double doubleClickSeconds;
-    bool pressed,moved,held,buddy,pending,pendingBuddy,doubleOnRelease;
+    bool pressed,moved,held,buddy,pending,pendingBuddy,doubleOnRelease,face,pendingFace;
     double pressedAt,singleAt;
     public bool Pressed {get{return pressed;}}
     public PetGestureController(double doubleClickSeconds){this.doubleClickSeconds=Math.Max(.1,doubleClickSeconds);}
-    public PetGesture Down(double now,bool isBuddy,bool isDoubleClick,bool confirmDoubleOnRelease=false){
+    public PetGesture Down(double now,bool isBuddy,bool isDoubleClick,bool confirmDoubleOnRelease=false,bool isFace=false){
         PetGesture previous=new PetGesture();
         if(isDoubleClick&&!confirmDoubleOnRelease){Cancel();return new PetGesture(PetGestureKind.DoubleTap,isBuddy);}
         doubleOnRelease=isDoubleClick && pending && pendingBuddy==isBuddy;
-        if(pending&&!doubleOnRelease)previous=new PetGesture(PetGestureKind.SingleTap,pendingBuddy);
-        pending=false;pressed=true;moved=false;held=false;buddy=isBuddy;pressedAt=now;return previous;
+        if(pending&&!doubleOnRelease)previous=new PetGesture(PetGestureKind.SingleTap,pendingBuddy,pendingFace);
+        pending=false;pressed=true;moved=false;held=false;buddy=isBuddy;face=isFace;pressedAt=now;return previous;
     }
     public bool Move(double distance){if(pressed&&distance>DragDistance){moved=true;CancelPendingTap();}return moved;}
     public PetGesture Up(double now){
         var result=new PetGesture();
         if(pressed&&!moved&&!held){
             if(doubleOnRelease)result=new PetGesture(PetGestureKind.DoubleTap,buddy);
-            else{pending=true;pendingBuddy=buddy;singleAt=now+doubleClickSeconds;}
+            else{pending=true;pendingBuddy=buddy;pendingFace=face;singleAt=now+doubleClickSeconds;}
         }
         pressed=false;doubleOnRelease=false;return result;
     }
     public PetGesture Tick(double now){
         if(pressed&&!moved&&!held&&now-pressedAt>=HoldSeconds){held=true;CancelPendingTap();return new PetGesture(PetGestureKind.Hold,buddy);}
-        if(pending&&now>=singleAt){pending=false;return new PetGesture(PetGestureKind.SingleTap,pendingBuddy);}
+        if(pending&&now>=singleAt){pending=false;return new PetGesture(PetGestureKind.SingleTap,pendingBuddy,pendingFace);}
         return new PetGesture();
     }
     public void CancelPendingTap(){pending=false;doubleOnRelease=false;}

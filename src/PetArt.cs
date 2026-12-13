@@ -22,6 +22,13 @@ public sealed partial class PetArt : FrameworkElement {
  static void E(DrawingContext d,double x,double y,double rx,double ry,string f,string c,double w){d.DrawEllipse(f==null?null:B(f),c==null?null:P(c,w),new Point(x,y),rx,ry);}
  static void Text(DrawingContext d,string s,double x,double y,int size,string c){d.DrawText(new FormattedText(s,CultureInfo.GetCultureInfo("zh-CN"),FlowDirection.LeftToRight,new Typeface("Microsoft YaHei UI"),size,B(c),1),new Point(x,y));}
  double ArtScale{get{return Math.Min(ActualWidth/400,ActualHeight/320);}}
+ public bool IsCatFace(Point p) {
+    if(HumanForm || UsingCustomSkin || IsChangingForm)return false;
+    Rect r=SpriteBounds();
+    if(r.Width<=0 || r.Height<=0)return false;
+    double x=(p.X-r.Left)/r.Width, y=(p.Y-r.Top)/r.Height;
+    return x>=.09 && x<=.91 && y>=.025 && y<=.665;
+ }
  public bool IsHeyxiu(Point p){if(HeadNapActive)return HitNappingBuddy(p);if(HumanForm||TailActive||GuestIsHeyxiu||UsingCustomSkin)return false;if(UseSprite&&SpriteAtlas.Current!=null){Rect r=SpriteBounds();return p.X>r.Left+r.Width*.70&&p.X<r.Right&&p.Y>r.Top+r.Height*.78&&p.Y<r.Bottom;}double s=ArtScale;double cx=Sleeping?310:262;return ShowHeyxiu&&s>0&&Math.Abs(p.X/s-cx)<27&&p.Y/s>255;}
  public const double HumanHeightFactor=1.50;
  // A fixed viewport (for example an atlas exporter) can still fit one complete pose.
